@@ -1,57 +1,50 @@
 package com.folio.reader.ui
 
-import com.folio.reader.ui.model.SyncModel
-
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.folio.reader.core.Book
 import com.folio.reader.core.SyncState
-import io.github.alexzhirkevich.cupertino.CupertinoButton
-import io.github.alexzhirkevich.cupertino.CupertinoButtonDefaults
-import io.github.alexzhirkevich.cupertino.CupertinoHorizontalDivider
-import io.github.alexzhirkevich.cupertino.CupertinoIcon
-import io.github.alexzhirkevich.cupertino.CupertinoNavigationTitle
-import io.github.alexzhirkevich.cupertino.CupertinoScaffold
-import io.github.alexzhirkevich.cupertino.CupertinoText
-import io.github.alexzhirkevich.cupertino.ExperimentalCupertinoApi
-import io.github.alexzhirkevich.cupertino.icons.CupertinoIcons
-import io.github.alexzhirkevich.cupertino.icons.outlined.ChevronBackward
-import io.github.alexzhirkevich.cupertino.theme.CupertinoTheme
+import com.folio.reader.ui.model.SyncModel
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.G2RoundedCornerShape
 import java.util.Locale
 
 /**
- * 同步报告。
+ * 同步报告（HyperOS 设置页形态）。
  *
- * 排版是 iOS 设置页的分组卡片：概览三格一张卡、操作一张卡、逐本状态一张卡、
- * 诊断一张卡；卡片之间用 22dp 留白分隔，卡片内部用 16dp 缩进的发丝线。
+ * 折叠大标题 → 分组小标题 → 白卡片（行与行之间一条 16dp 缩进的发丝线）：
+ * 「连接」一张卡（连接状态 / 桌面端版本 / 上次同步）、动作一张卡、
+ * 「逐本状态」每本一张卡、「诊断」一张卡。
+ * 文案与状态机保持原样，这里只换皮。
  */
 @Composable
 fun SyncStatusScreen(
@@ -63,124 +56,127 @@ fun SyncStatusScreen(
     val state by vm.shelf.collectAsStateWithLifecycle()
     // 去重只在书单变化时做；重组时不要每次重新扫描整份书架。
     val books = remember(state.books) { state.books.distinctBy { it.id } }
-    val scheme = CupertinoTheme.colorScheme
+    val scheme = MiuixTheme.colorScheme
 
     FolioPageScaffold(
         title = "同步",
         modifier = Modifier.fillMaxSize(),
         onBack = onBack,
+        largeTitle = true,
         bottomBar = bottomBar,
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().folioScroll(),
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding(),
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item("nav-title") {
-                CupertinoNavigationTitle {
-                    CupertinoText(text = "同步")
+            item("connection") {
+                FolioSectionHeader(text = "连接")
+                FolioGroupCard {
+                    BasicComponent(
+                        title = "连接状态",
+                        summary = state.connectionLabel,
+                        rightActions = {
+                            StatusBadge(
+                                text = if (state.online) "在线" else "离线",
+                                color = if (state.online) scheme.primary else scheme.onSurfaceVariantSummary,
+                            )
+                        },
+                    )
+                    FolioCardDivider()
+                    BasicComponent(
+                        title = "桌面端",
+                        rightActions = { RowValue(state.serverVersion.ifBlank { "—" }) },
+                    )
+                    FolioCardDivider()
+                    BasicComponent(
+                        title = "上次同步",
+                        rightActions = { RowValue(lastSyncText(state.lastSyncAt)) },
+                    )
                 }
             }
 
-            item("stats") {
-                IosCard {
+            item("actions") {
+                FolioGroupCard(modifier = CardGapModifier) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = RowInset),
+                        modifier = Modifier.fillMaxWidth().padding(RowInset),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Stat(
-                            value = if (state.online) "在线" else "离线",
-                            label = "连接",
+                        Button(
+                            onClick = { vm.syncNow() },
+                            enabled = !state.syncing,
                             modifier = Modifier.weight(1f),
-                            tint = if (state.online) scheme.accent else scheme.secondaryLabel,
-                        )
-                        StatDivider()
-                        Stat(
-                            value = state.serverVersion.ifBlank { "—" },
-                            label = "桌面端",
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                        ) {
+                            Text(
+                                text = if (state.syncing) "同步中…" else "立即同步",
+                                style = MiuixTheme.textStyles.button,
+                                // 同步进行中按钮是禁用态（浅色底），文字要跟着换，别用白字压浅蓝底。
+                                color = if (state.syncing) scheme.disabledOnPrimaryButton else scheme.onPrimary,
+                                maxLines = 1,
+                            )
+                        }
+                        Button(
+                            onClick = { vm.testConnection() },
                             modifier = Modifier.weight(1f),
-                        )
-                        StatDivider()
-                        Stat(value = lastSyncText(state.lastSyncAt), label = "上次同步", Modifier.weight(1f))
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = PageMargin, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CupertinoButton(
-                        onClick = { vm.syncNow() },
-                        enabled = !state.syncing,
-                        modifier = Modifier.weight(1f),
-                        colors = CupertinoButtonDefaults.filledButtonColors(),
-                    ) {
-                        CupertinoText(
-                            text = if (state.syncing) "同步中…" else "立即同步",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                    CupertinoButton(
-                        onClick = { vm.testConnection() },
-                        modifier = Modifier.weight(1f),
-                        colors = CupertinoButtonDefaults.grayButtonColors(),
-                    ) {
-                        CupertinoText(text = "重新检测", fontSize = 15.sp)
+                        ) {
+                            Text(
+                                text = "重新检测",
+                                style = MiuixTheme.textStyles.button,
+                                color = scheme.onSecondaryVariant,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
 
             if (state.conflictCount > 0) {
                 item("conflicts") {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = PageMargin)
-                            .clip(RoundedCornerShape(GroupRadius))
-                            .background(scheme.systemFill)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier
-                                .size(8.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(BrandNegative),
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        CupertinoText(
-                            text = "${state.conflictCount} 本内容不一致，请选择保留哪一版",
-                            modifier = Modifier.weight(1f),
-                            fontSize = 13.sp,
-                            color = scheme.label,
-                            maxLines = 2,
-                        )
+                    FolioGroupCard(modifier = CardGapModifier) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = RowInset, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(BrandNegative),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "${state.conflictCount} 本内容不一致，请选择保留哪一版",
+                                modifier = Modifier.weight(1f),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = scheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
 
             item("books-label") {
-                GroupLabel(
-                    text = "逐本状态",
-                    trailing = if (books.isEmpty()) "0" else "${books.size}",
-                    inset = PageMargin,
-                )
+                FolioSectionHeader(text = "逐本状态", trailing = "${books.size}")
             }
 
             if (books.isEmpty()) {
                 item("books-empty") {
-                    IosCard {
-                        CupertinoText(
+                    FolioGroupCard(modifier = CardGapModifier) {
+                        Text(
                             text = "导入一本 txt，或连上桌面端同步一次。",
-                            modifier = Modifier.padding(horizontal = RowInset, vertical = 16.dp),
-                            fontSize = 15.sp,
-                            color = scheme.secondaryLabel,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = RowInset, vertical = 16.dp),
+                            style = MiuixTheme.textStyles.body1,
+                            color = scheme.onSurfaceVariantSummary,
                         )
                     }
                 }
@@ -197,17 +193,16 @@ fun SyncStatusScreen(
             }
 
             item("diagnostics") {
-                GroupLabel(text = "诊断", inset = PageMargin)
-                IosCard {
-                    CupertinoText(
+                FolioSectionHeader(text = "诊断")
+                FolioGroupCard {
+                    Text(
                         text = diagnosticsOf(state),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = RowInset, vertical = 14.dp),
-                        fontSize = 11.sp,
-                        lineHeight = 17.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         fontFamily = FontFamily.Monospace,
-                        color = scheme.secondaryLabel,
+                        color = scheme.onSurfaceVariantSummary,
                     )
                 }
             }
@@ -215,151 +210,103 @@ fun SyncStatusScreen(
     }
 }
 
-/** iOS inset grouped 卡片：白底、10dp 圆角、页面 16dp 缩进。 */
-@Composable
-private fun IosCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    FolioGroupCard(modifier = modifier, content = content)
-}
+/** 卡片与上一段内容之间的呼吸：16dp 外边距已经在 [FolioGroupCard] 里，这里只补上方的间距。 */
+private val CardGapModifier: Modifier =
+    Modifier.padding(horizontal = PageMargin).padding(top = 10.dp)
 
-/** 分组标题：13sp 次要灰，iOS 分组头。 */
+/** 卡片里右侧的当前值：次要灰、单行省略。 */
 @Composable
-fun GroupLabel(
-    text: String,
-    modifier: Modifier = Modifier,
-    trailing: String? = null,
-    inset: androidx.compose.ui.unit.Dp = PageMargin,
-    topGap: androidx.compose.ui.unit.Dp = 22.dp,
-) {
-    FolioSectionHeader(
+private fun RowValue(text: String) {
+    Text(
         text = text,
-        modifier = modifier,
-        trailing = trailing,
-        inset = inset,
-        topGap = topGap,
+        style = MiuixTheme.textStyles.body2,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
+/** 状态徽标：8dp 圆角的小药丸，底色是语义色的 12% 淡色。 */
 @Composable
-private fun Stat(
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier,
-    tint: androidx.compose.ui.graphics.Color? = null,
-) {
-    val scheme = CupertinoTheme.colorScheme
-    Column(modifier = modifier.padding(vertical = 13.dp)) {
-        CupertinoText(
-            text = value,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = tint ?: scheme.label,
+private fun StatusBadge(text: String, color: Color) {
+    Surface(
+        shape = G2RoundedCornerShape(8.dp),
+        color = color.copy(alpha = 0.12f),
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            style = MiuixTheme.textStyles.footnote2,
+            color = color,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(3.dp))
-        CupertinoText(text = label, fontSize = 12.sp, color = scheme.secondaryLabel, maxLines = 1)
     }
 }
 
-@Composable
-private fun StatDivider() {
-    Box(Modifier.width(0.6.dp).height(26.dp).background(CupertinoTheme.colorScheme.separator))
-}
-
+/** 一本书的同步状态行：卡片内一行（标题 / 摘要 / 状态徽标 / 重试），传输中再补一条进度。 */
 @Composable
 private fun SyncBookRow(book: Book, state: ShelfUiState, onRetry: () -> Unit) {
-    val scheme = CupertinoTheme.colorScheme
+    val scheme = MiuixTheme.colorScheme
     val syncState = state.stateOf(book)
     val reason = state.reasonOf(book)
     val percent = state.transferPercent(book)
     val retryable = syncState == SyncState.FAILED || syncState == SyncState.NOT_SYNCED
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = PageMargin)) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(GroupRadius))
-                .background(scheme.secondarySystemGroupedBackground),
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .then(if (retryable) Modifier.clickable(onClick = onRetry) else Modifier)
-                        .padding(horizontal = RowInset)
-                        .padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        CupertinoText(
-                            text = book.title,
-                            fontSize = 17.sp,
-                            color = scheme.label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        CupertinoText(
-                            text = buildString {
-                                append(state.sourceLabelOf(book))
-                                append(" · ")
-                                append(if (book.hasLocalFile) sizeLabel(book.size) else "未下载")
-                                if (!reason.isNullOrBlank()) append(" · ").append(reason)
-                            },
-                            fontSize = 13.sp,
-                            color = scheme.secondaryLabel,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    CupertinoText(
-                        text = labelOf(syncState),
-                        fontSize = 15.sp,
-                        color = when (syncState) {
-                            SyncState.FAILED, SyncState.CONTENT_MISMATCH -> BrandNegative
-                            else -> scheme.secondaryLabel
-                        },
-                        maxLines = 1,
+    FolioGroupCard(modifier = Modifier.padding(horizontal = PageMargin).padding(top = 8.dp)) {
+        BasicComponent(
+            title = book.title,
+            summary = buildString {
+                append(state.sourceLabelOf(book))
+                append(" · ")
+                append(if (book.hasLocalFile) sizeLabel(book.size) else "未下载")
+                if (!reason.isNullOrBlank()) append(" · ").append(reason)
+            },
+            rightActions = {
+                StatusBadge(
+                    text = labelOf(syncState),
+                    color = when (syncState) {
+                        SyncState.FAILED, SyncState.CONTENT_MISMATCH -> BrandNegative
+                        SyncState.SYNCED -> scheme.primary
+                        else -> scheme.onSurfaceVariantSummary
+                    },
+                )
+                if (retryable) {
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(
+                        text = "重试",
+                        onClick = onRetry,
+                        minWidth = 0.dp,
+                        cornerRadius = 12.dp,
+                        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.textButtonColors(
+                            color = scheme.secondaryContainer,
+                            textColor = scheme.primary,
+                        ),
                     )
-                    if (retryable) {
-                        Spacer(Modifier.width(8.dp))
-                        CupertinoText(
-                            text = "重试",
-                            modifier = Modifier
-                                .clickable(onClick = onRetry)
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
-                            fontSize = 15.sp,
-                            color = scheme.accent,
-                            maxLines = 1,
-                        )
-                    }
                 }
-                if (syncState == SyncState.TRANSFERRING) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = RowInset, end = RowInset, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .height(2.dp)
-                                .background(scheme.separator),
-                        ) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth((percent / 100f).coerceIn(0f, 1f))
-                                    .height(2.dp)
-                                    .background(scheme.accent)
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        CupertinoText(text = "$percent%", fontSize = 12.sp, color = scheme.secondaryLabel)
-                    }
-                }
-
+            },
+            onClick = if (retryable) onRetry else null,
+        )
+        if (syncState == SyncState.TRANSFERRING) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = RowInset, end = RowInset)
+                    .padding(bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LinearProgressIndicator(
+                    progress = (percent / 100f).coerceIn(0f, 1f),
+                    modifier = Modifier.weight(1f),
+                    height = 5.dp,
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "$percent%",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = scheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                )
             }
         }
     }

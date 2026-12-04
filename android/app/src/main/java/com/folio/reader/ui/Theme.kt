@@ -6,7 +6,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -51,15 +50,13 @@ val BrandNegative = Color(0xFFFF4D4F)
 
 /* --------------------------- 沉浸式阅读遮罩 --------------------------- */
 
-/** 漫画 / 图片阅读器顶栏的渐变起色：压住状态栏与返回键，让它们始终可读。 */
-val ScrimTop = Color(0xE6000000)
-/** 底栏渐变终色，比顶栏更实一点，保证进度条与页码可读。 */
-val ScrimBottom = Color(0xF2000000)
-/** 没有渐变的提示条底色（翻话失败等）。 */
+/**
+ * 阅读器浮层的底色。
+ *
+ * 4.11 之前这里是三段：顶部渐变、底部渐变各一个常量。漫画阅读器的顶栏改成
+ * 和小说一致的浮动圆角卡片之后，两个渐变常量就没有使用者了，只留这一个实色底。
+ */
 val ScrimBar = Color(0xCC000000)
-
-/** 模态遮罩：跟 Miuix 的 windowDimming 同源。 */
-val ModalScrim = Color(0x4D000000)
 
 /** 阅读底色预设（同时决定阅读器与整个 App 的明暗）。 */
 @Immutable
@@ -262,6 +259,3 @@ fun FolioTheme(
         }
     }
 }
-
-/** 页面最大内容宽度（平板 / 横屏上别把一行拉到 1200dp）。 */
-val FolioContentMaxWidth: Dp = 840.dp

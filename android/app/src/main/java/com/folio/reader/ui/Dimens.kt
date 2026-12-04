@@ -35,7 +35,6 @@ val MinTouchTarget: Dp = 44.dp
 /** 筛选胶囊与紧凑按钮的统一高度。 */
 val ControlHeight: Dp = 40.dp
 
-val CardElevation: Dp = 0.dp
 val CoverElevation: Dp = 3.dp
 val HudElevation: Dp = 6.dp
 val SheetElevation: Dp = 8.dp

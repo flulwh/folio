@@ -247,15 +247,25 @@ keystore 与口令不入库：CI 从仓库 secrets 的 `FOLIO_KEYSTORE_BASE64` �
 - 正文与排版预览都走 `ui/FontFamilies.kt`：按「路径 + 大小 + mtime」缓存最近 4 款 FontFamily，
   文件被删或解析失败时回落到系统字体
 
-## UI 架构（4.8.1 / Cupertino）
+## UI 架构（4.11.0 / Miuix · HyperOS）
 
-界面层统一用 [compose-cupertino](https://github.com/alexzhirkevich/compose-cupertino)（iOS 风格的 Compose 组件库）：
-按钮、搜索框、分段控件、开关、滑杆、弹窗、加载指示器都用它的 `Cupertino*` 组件，色板仍是纸 / 墨 / 朱
-（`ui/Theme.kt`），强调色只出现在进度、开关与当前项。不再使用 Miuix / Material3 组件。
+界面层统一用 [Miuix](https://github.com/miuix-kotlin-multiplatform/miuix)（小米澎湃 OS 的 Compose 组件库，
+KSU / KernelSU 管理器同款）：折叠大标题、白卡片分组、行内箭头/开关/下拉、胶囊分段控件、
+底部导航、弹层全部是 Miuix 的 `Super*` / `TabRowWithContour` / `NavigationBar` 组件。
+色板仍是纸 / 墨 / 朱（`ui/Theme.kt`），强调色从 iOS 的 systemBlue 换成澎湃蓝 `#3482FF`。
 
-4.8.1 起，布局尺寸集中在 `ui/Dimens.kt`，页面骨架、顶栏、分组卡片、分段控件、筛选胶囊、
-开关、滑杆、空态与加载态由 `ui/UiKit.kt` 提供。主要触控目标不小于 44dp；常规页面内容最宽 840dp，
-书架最宽 1120dp，底部面板 720dp，确认弹窗 360dp，小说与漫画控件列 680dp。
+**依赖锁 `top.yukonga.miuix.kmp:miuix:0.5.2`**：0.6/0.7 依赖 Compose 1.9.3、0.8+ 依赖 Kotlin 2.3 元数据，
+而本项目是 Kotlin 2.2.0 + Compose BOM 2025.06.01，升级 miuix 必须先升整条工具链。
+0.5.x 没有对外开放 `SuperBottomSheet`（底部面板宿主 `ui/Sheet.kt` 自己实现）与
+`LocalDialogStates`（所以确认弹窗用 `Dialog` 自绘，不要试图自己托管 Miuix 弹窗宿主）。
+完整迁移规范见 `docs/android-miuix.md`。
+
+布局尺寸集中在 `ui/Dimens.kt`（卡片圆角 16dp、弹层 20dp），页面骨架、顶栏、分组卡片、分段控件、
+筛选胶囊、开关行、滑杆行、空态与加载态由 `ui/UiKit.kt` 提供。主要触控目标不小于 44dp；
+常规页面内容最宽 840dp，书架最宽 1120dp，底部面板 720dp，确认弹窗 360dp，小说与漫画控件列 680dp。
+
+大标题折叠依赖 `Modifier.folioScroll()`（把页面滚动接到顶栏的 `nestedScrollConnection` 上），
+滚动容器忘了加它，大标题就只会停在展开态——这是新增页面最容易漏的一处。
 
 页面导航用 [Voyager](https://github.com/adrielcafe/voyager)：`ui/FolioNav.kt` 里一个 `Navigator` + `SlideTransition`，
 每个页面是 `Screen` 对象，跨页共享状态放在应用级 `ui/session/SessionStore.kt`，

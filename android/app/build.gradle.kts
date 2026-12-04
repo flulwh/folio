@@ -12,6 +12,8 @@ android {
         applicationId = "com.folio.reader"
         minSdk = 26
         targetSdk = 35
+        // 4.11.0：界面整体换成 Miuix（HyperOS）——折叠大标题、白卡片分组、行内箭头/开关、
+        //         胶囊分段控件、底部导航、浮动阅读 HUD；compose-cupertino 依赖下线（versionCode 40）。
         // 4.8.1：统一安卓页面、卡片、触控、阅读器 HUD 与宽屏布局（versionCode 37）。
         // 4.8.0：安卓独立书源中心、Legado 规则与脚本执行、小说 / 漫画按需阅读（versionCode 36）。
         // 4.7.5：修复小说目录点章节没反应——章节 Row 漏了 .clickable，
@@ -37,8 +39,8 @@ android {
         //        设置 / 同步改底部 Tab Bar（versionCode 23）。
         // 4.0.0：界面换 Cupertino、导航换 Voyager、图片换 Coil/Telephoto、新增 EPUB（versionCode 22）。
         // 3.6.1：Release 构建必须带签名，关闭 allowBackup（versionCode 21）。
-        versionCode = 39
-        versionName = "4.10.0"
+        versionCode = 40
+        versionName = "4.11.0"
         vectorDrawables.useSupportLibrary = true
         // 只保留中英两套库字符串：AndroidX / Readium 自带六十多种语言，
         // 这个 App 的界面只有中文，多出来的 arsc 条目纯属占体积。
@@ -165,9 +167,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
 
     // ---- 4.0.0 重构引入的现成库（不自己写 UI 组件与算法）----
-    // compose-cupertino：iOS 风格 Compose 组件（替代 Miuix / Material3 / 自研 HyperKit）。
-    implementation("io.github.alexzhirkevich:cupertino:0.1.0-alpha04")
-    implementation("io.github.alexzhirkevich:cupertino-icons-extended:0.1.0-alpha04")
+    // 4.11.0：compose-cupertino（iOS 观感）整体下线，换成 Miuix（HyperOS 观感）。
+    // 这一行是给下一个人的路标：想回到 iOS 观感，得把整套页面再改一遍，不是换个依赖的事。
     // Coil 3：图片加载（内存缓存、采样、请求去重）。3.6.3 要求 compileSdk 37，故锁 3.3.0。
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     // Telephoto：漫画缩放与大图分块（替代自研 ZoomableImage）。
