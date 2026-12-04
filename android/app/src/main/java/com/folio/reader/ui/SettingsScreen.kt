@@ -57,6 +57,11 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.extra.SuperArrow
+import androidx.compose.ui.graphics.toArgb
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.icons.useful.Confirm
+import top.yukonga.miuix.kmp.utils.G2RoundedCornerShape
 import top.yukonga.miuix.kmp.extra.SuperDropdown
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -100,6 +105,9 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scheme = MiuixTheme.colorScheme
     var showDiagnostics by remember { mutableStateOf(false) }
+    // 主题色面板：点「主题色」那一行打开，选完即关。
+    var accentSheet by remember { mutableStateOf(false) }
+    val palette = LocalReadingPalette.current
 
     var urlText by remember { mutableStateOf(state.serverUrl) }
     var tokenText by remember { mutableStateOf(state.token) }
@@ -406,6 +414,13 @@ fun SettingsScreen(
                                 onSelect = vm::updateThemePreset,
                             )
                         }
+                        FolioCardDivider()
+                        SuperArrow(
+                            title = "主题色",
+                            summary = "按钮、开关、进度条的强调色",
+                            rightText = accentLabel(state.accent, palette),
+                            onClick = { accentSheet = true },
+                        )
                     }
                 }
             }
@@ -561,6 +576,95 @@ fun SettingsScreen(
                     Spacer(Modifier.height(SectionGap))
                 }
             }
+        }
+    }
+
+    if (accentSheet) {
+        AccentSheet(
+            current = state.accent,
+            onPick = vm::updateAccent,
+            onDismiss = { accentSheet = false },
+        )
+    }
+}
+
+/* ---------------- 主题色面板 ---------------- */
+
+/**
+ * 主题色选择：六个预设 + 「跟随纸色」。
+ *
+ * 存档里只存浅色版的 ARGB（见 `ReadingPalette.accent`），夜间底上自动换同色相的
+ * 亮一档变体，所以这里展示用 `preset.color(isDark)`、回写用 `preset.light`。
+ */
+@Composable
+private fun AccentSheet(current: Long, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    val palette = LocalReadingPalette.current
+    val scheme = MiuixTheme.colorScheme
+    val stored = customAccentColor(current)
+    FolioSheet(onDismiss = onDismiss, title = "主题色", subtitle = "只影响这个 App，不改系统设置") {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SheetPadding, vertical = 6.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ACCENT_PRESETS.forEach { preset ->
+                    val selected = stored == preset.light
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clip(G2RoundedCornerShape(12.dp))
+                            .clickable {
+                                onPick(preset.light.toArgb())
+                                onDismiss()
+                            }
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(preset.color(palette.isDark))
+                                .border(
+                                    width = if (selected) 2.dp else 0.dp,
+                                    color = scheme.onSurface,
+                                    shape = CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    imageVector = MiuixIcons.Useful.Confirm,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = Color.White,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = preset.label,
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = if (selected) scheme.primary else scheme.onSurfaceVariantSummary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            TextButton(
+                text = "跟随纸色（澎湃蓝）",
+                onClick = {
+                    onPick(LegacyAccentArgb.toInt())
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = stored != null,
+            )
         }
     }
 }

@@ -115,6 +115,18 @@ class SettingsStore(context: Context) {
         get() = prefs.getString(KEY_COMIC_DIRECTION, COMIC_VERTICAL) ?: COMIC_VERTICAL
         set(value) = prefs.edit().putString(KEY_COMIC_DIRECTION, value).apply()
 
+    /**
+     * 阅读器窗口亮度：0.1–1.0，[BRIGHTNESS_FOLLOW_SYSTEM]（-1）表示跟随系统。
+     *
+     * 只写当前窗口的 `WindowManager.LayoutParams.screenBrightness`，**不动系统亮度**：
+     * 退出阅读器时窗口还给 `BRIGHTNESS_OVERRIDE_NONE`，桌面与其它 App 一点不受影响。
+     * 之所以要落盘，是因为「上次在暗环境里调到 30%」这件事下次进阅读器还得算数，
+     * 每次弹回系统亮度等于让读者重新调一遍。
+     */
+    var readerBrightness: Float
+        get() = prefs.getFloat(KEY_READER_BRIGHTNESS, BRIGHTNESS_FOLLOW_SYSTEM)
+        set(value) = prefs.edit().putFloat(KEY_READER_BRIGHTNESS, value).apply()
+
     /** 页边距（dp）：12–48 连续可调。 */
     var pagePadding: Int
         get() = prefs.getInt(KEY_PAGE_PADDING, 24)
@@ -258,6 +270,16 @@ class SettingsStore(context: Context) {
         /** 自动滚动速度档位（px/秒），与 UI 上的四档一一对应。 */
         val AUTO_SCROLL_SPEEDS = intArrayOf(18, 32, 52, 80)
 
+        /**
+         * 阅读器亮度的「未设置」值：跟随系统。
+         *
+         * 数值上等于系统的 `BRIGHTNESS_OVERRIDE_NONE`（-1f），一眼能看出是同一件事。
+         */
+        const val BRIGHTNESS_FOLLOW_SYSTEM = -1f
+
+        /** 阅读器亮度下限：不给 0 —— 全黑会让读者以为 App 挂了。 */
+        const val BRIGHTNESS_MIN = 0.1f
+
         private const val KEY_SERVER = "server_url"
         private const val KEY_TOKEN = "token"
         private const val KEY_FONT_SIZE = "font_size_sp"
@@ -274,6 +296,7 @@ class SettingsStore(context: Context) {
         private const val KEY_THEME_PRESET = "theme_preset"
         private const val KEY_COMIC_DIRECTION = "comic_direction"
         private const val KEY_PAGE_PADDING = "page_padding"
+        private const val KEY_READER_BRIGHTNESS = "reader_brightness"
         private const val KEY_READING_MODE = "reading_mode"
         private const val KEY_ACCENT = "accent"
         private const val KEY_PAPER = "paper"

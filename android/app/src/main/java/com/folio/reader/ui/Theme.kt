@@ -67,10 +67,24 @@ data class ReadingPalette(
     val ink: Color,
     val soft: Color,
     val isDark: Boolean,
+    /** 用户自选的主题色；null = 用这套纸色自带的澎湃蓝。 */
+    val accentOverride: Color? = null,
 ) {
     val line: Color get() = ink.copy(alpha = if (isDark) 0.24f else 0.14f)
     val lineStrong: Color get() = ink.copy(alpha = if (isDark) 0.42f else 0.28f)
-    val accent: Color get() = if (isDark) BrandAccentDark else BrandAccent
+
+    /**
+     * 强调色。
+     *
+     * 存档里只存「浅色版」的一个 ARGB：夜间底上要抬亮一档，所以命中预设时
+     * 换成同一个色相的 dark 变体，而不是直接把浅色糊到深灰卡片上。
+     */
+    val accent: Color
+        get() {
+            val override = accentOverride ?: return if (isDark) BrandAccentDark else BrandAccent
+            if (!isDark) return override
+            return ACCENT_PRESETS.firstOrNull { it.light == override }?.dark ?: override
+        }
     /** 蓝底足够深，上面压白字。 */
     val accentInk: Color get() = BrandPaper
     val accentSoft: Color get() = accent.copy(alpha = if (isDark) 0.24f else 0.12f)
@@ -175,6 +189,57 @@ fun folioTopBarColor(): Color = MiuixTheme.colorScheme.surface
 @Composable
 fun folioDividerColor(): Color = MiuixTheme.colorScheme.dividerLine
 
+/* --------------------------------- 主题色 --------------------------------- */
+
+/**
+ * 主题色预设。
+ *
+ * `light` / `dark` 分开给：同一个色相在夜间底上要抬亮一档，否则压在深灰卡片上
+ * 对比度不够（澎湃蓝就是这么给的 #3482FF / #5B9BFF）。
+ */
+@Immutable
+data class AccentPreset(
+    val id: String,
+    val label: String,
+    val light: Color,
+    val dark: Color,
+) {
+    fun color(isDark: Boolean): Color = if (isDark) dark else light
+}
+
+val ACCENT_PRESETS: List<AccentPreset> = listOf(
+    AccentPreset("blue", "澎湃蓝", BrandAccent, BrandAccentDark),
+    AccentPreset("teal", "青碧", Color(0xFF00A9A5), Color(0xFF3FC9C4)),
+    AccentPreset("green", "苍绿", Color(0xFF2E9E5B), Color(0xFF54C77F)),
+    AccentPreset("purple", "云紫", Color(0xFF7A5AF8), Color(0xFF9B84FF)),
+    AccentPreset("orange", "琥珀", Color(0xFFE87D2B), Color(0xFFF2A05B)),
+    AccentPreset("rose", "绯红", Color(0xFFE0455E), Color(0xFFF2727F)),
+)
+
+/**
+ * 4.10 及更早存下来的主题色默认值（一个暗红），只在同步给桌面端时用过。
+ *
+ * 用户从没主动选过主题色的人，`accent` 就是这个值；不能拿它当真去染界面，
+ * 否则升级上来的人会突然看到一个红色的 App。
+ */
+const val LegacyAccentArgb: Long = 0xFFC4251CL
+
+/** 把存档里的 ARGB 翻译成实际要用的强调色；null = 跟随纸色自带的澎湃蓝。 */
+fun customAccentColor(argb: Long): Color? {
+    val value = argb and 0xFFFFFFFFL
+    if (value == 0L || value == LegacyAccentArgb) return null
+    return Color(value.toInt())
+}
+
+/** 当前主题色在界面上显示的名字（设置页那一行右侧的文字）。 */
+fun accentLabel(argb: Long, palette: ReadingPalette): String {
+    val custom = customAccentColor(argb) ?: return "跟随纸色"
+    val hit = ACCENT_PRESETS.firstOrNull {
+        it.light == custom || it.dark == custom
+    }
+    return hit?.label ?: "自定义"
+}
+
 /* --------------------------------- 主题 --------------------------------- */
 
 /**
@@ -248,9 +313,12 @@ fun folioColorScheme(palette: ReadingPalette): Colors {
 @Composable
 fun FolioTheme(
     preset: String,
+    accentArgb: Long = LegacyAccentArgb,
     content: @Composable () -> Unit,
 ) {
-    val palette = readingPalette(preset)
+    val base = readingPalette(preset)
+    val override = remember(accentArgb) { customAccentColor(accentArgb) }
+    val palette = remember(base, override) { base.copy(accentOverride = override) }
     val colors = remember(palette) { folioColorScheme(palette) }
     val textStyles = remember(palette.isDark) { defaultTextStyles() }
     MiuixTheme(colors = colors, textStyles = textStyles) {

@@ -2,6 +2,12 @@ package com.folio.reader.ui
 
 import com.folio.reader.ui.model.ReaderModel
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.provider.Settings
+import android.view.Window
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -9,6 +15,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -43,13 +51,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
@@ -72,9 +84,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Tune
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yukonga.miuix.kmp.basic.Button
@@ -111,6 +126,7 @@ private val HeadingStyle = TextStyle(fontSize = 22.sp, lineHeight = 30.sp, fontW
  * - **沉浸 HUD**：点正文中央显隐，顶栏与底栏都是**压暗的半透明圆角浮层**
  *   （ScrimBar + 白色前景），浮在正文之上、不挤压排版；正文纸色仍然由用户选的底色决定；
  * - **一套手势**：点按左右 30% 翻页、中间切换 HUD，音量键同一个入口；翻页模式带触感反馈；
+ * - **屏幕亮度**：左侧 1/4 上下拖（或排版面板里的滑杆）只调本窗口，不改系统设置；
  * - **零缓存**：云端书正文只进内存，断网翻章提示「连接已断开 · 重试」。
  */
 @Composable
@@ -128,6 +144,9 @@ fun ReaderScreen(
 
     var scrubbing by remember { mutableStateOf(false) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
+    // 窗口亮度（只影响本 App）与「正在拖亮度」的浮层开关
+    val brightness = rememberReaderBrightness()
+    var adjustingBrightness by remember { mutableStateOf(false) }
 
     val book = reader.book
     val density = LocalDensity.current
@@ -295,29 +314,40 @@ fun ReaderScreen(
                 onRetry = vm::retryChapter,
             )
 
-            paged -> ReaderPager(
-                paragraphs = reader.paragraphs,
-                chapters = reader.chapters,
-                chapterIndex = reader.chapterIndex,
-                chapterTitle = reader.chapterTitle,
-                bodyStyle = bodyStyle,
-                kickerStyle = KickerStyle,
-                headingStyle = HeadingStyle,
-                paragraphGap = paragraphGap,
-                blankGap = blankGap,
-                pagePadding = settings.pagePadding,
-                bookmarkedParas = bookmarkedParas,
-                highlightedParas = highlightedParas,
-                startPara = reader.paraIndex,
-                pageTurn = pageTurn,
-                tapToTurn = settings.tapToTurn,
-                jumpPara = scrollTarget,
-                onJumpHandled = vm::clearScrollTarget,
-                onTapCenter = vm::toggleControls,
-                onPosition = vm::updatePosition,
-                onPrevChapter = vm::prevChapter,
-                onNextChapter = vm::nextChapter,
-            )
+            paged -> Box(
+                Modifier
+                    .fillMaxSize()
+                    // 左边缘纵向拖 = 调亮度；横向拖仍归分页器
+                    .readerBrightnessDrag(
+                        onStart = { adjustingBrightness = true },
+                        onDelta = brightness::nudge,
+                        onEnd = { adjustingBrightness = false },
+                    ),
+            ) {
+                ReaderPager(
+                    paragraphs = reader.paragraphs,
+                    chapters = reader.chapters,
+                    chapterIndex = reader.chapterIndex,
+                    chapterTitle = reader.chapterTitle,
+                    bodyStyle = bodyStyle,
+                    kickerStyle = KickerStyle,
+                    headingStyle = HeadingStyle,
+                    paragraphGap = paragraphGap,
+                    blankGap = blankGap,
+                    pagePadding = settings.pagePadding,
+                    bookmarkedParas = bookmarkedParas,
+                    highlightedParas = highlightedParas,
+                    startPara = reader.paraIndex,
+                    pageTurn = pageTurn,
+                    tapToTurn = settings.tapToTurn,
+                    jumpPara = scrollTarget,
+                    onJumpHandled = vm::clearScrollTarget,
+                    onTapCenter = vm::toggleControls,
+                    onPosition = vm::updatePosition,
+                    onPrevChapter = vm::prevChapter,
+                    onNextChapter = vm::nextChapter,
+                )
+            }
 
             else -> Column(
                 Modifier
@@ -335,7 +365,14 @@ fun ReaderScreen(
                                 }
                             }
                         })
-                    },
+                    }
+                    // 加在点击之后：点击（无位移）还是原来的翻页 / 显隐，
+                    // 只有左侧 1/4 的纵向拖动越过阈值才被亮度手势接管
+                    .readerBrightnessDrag(
+                        onStart = { adjustingBrightness = true },
+                        onDelta = brightness::nudge,
+                        onEnd = { adjustingBrightness = false },
+                    ),
             ) {
                 LazyColumn(
                     state = listState,
@@ -370,6 +407,15 @@ fun ReaderScreen(
                 }
             }
         }
+
+        // 拖亮度时的圆形指示：左侧居中，松手 900ms 后淡出
+        ReaderBrightnessHud(
+            active = adjustingBrightness,
+            level = brightness.level,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = ReaderHudHorizontalInset),
+        )
 
         // ---------------- 顶栏（压暗浮层，不占正文高度） ----------------
         AnimatedVisibility(
@@ -640,6 +686,9 @@ fun ReaderScreen(
             onTapToTurn = vm::updateTapToTurn,
             onVolumeKeysTurn = vm::updateVolumeKeysTurn,
             onReadingMode = vm::updateReadingMode,
+            brightness = brightness.level,
+            brightnessFollowing = brightness.following,
+            onBrightness = brightness::set,
             onDismiss = { vm.toggleStyle() },
         )
     }
@@ -932,6 +981,228 @@ private fun remainderLabel(minutes: Int): String {
         mins == 0 -> "剩 $hours 小时"
         else -> "剩 $hours 小时 $mins 分"
     }
+}
+
+/* ------------------------------ 屏幕亮度 ------------------------------ */
+
+/**
+ * 亮度手势区：屏幕左侧这一比例内按下并纵向拖动才算调亮度。
+ *
+ * 只占最左边，是为了让「点左边翻上一页」「点中间显隐」这些原有的点击区全都留着。
+ */
+private const val BRIGHTNESS_LEFT_FRACTION = 0.25f
+
+/** 纵向位移越过这个阈值才接管：小于它一律当点击，原逻辑照走。 */
+private val BrightnessDragThreshold = 12.dp
+
+/** 拖动时浮层里的小牌圆角：和顶 / 底栏同一档，压暗底上不显突兀。 */
+private val BrightnessHudRadius = 14.dp
+
+/**
+ * 阅读器窗口亮度：**只改当前窗口，不动系统亮度**。
+ *
+ * 写的是 `WindowManager.LayoutParams.screenBrightness`（0f..1f，-1f 表示跟随系统），
+ * 因此桌面、其它 App 的亮度一点不受影响；离开阅读器时把窗口还给
+ * `BRIGHTNESS_OVERRIDE_NONE`，读者合上书看到的还是他熟悉的那个亮度。
+ *
+ * [stored] 是落盘的偏好（`-1` = 跟随系统），[level] 才是滑杆与浮层显示的实际亮度：
+ * 跟随系统时它就是系统的当前亮度，所以滑杆的位置合情合理，一拖就变成本 App 的固定值。
+ */
+@Stable
+internal class ReaderBrightnessState(
+    private val window: Window?,
+    private val store: SettingsStore,
+    /** 系统当前亮度（0.1–1），「跟随系统」时拿它当滑杆起点。 */
+    private val systemLevel: Float,
+) {
+    var stored by mutableFloatStateOf(store.readerBrightness)
+        private set
+
+    /** 真正生效的亮度：跟随系统时就是系统当前值。 */
+    val level: Float get() = if (stored > 0f) stored else systemLevel
+
+    /** 是否还在跟随系统（用户一次都没拖过）。 */
+    val following: Boolean get() = stored <= 0f
+
+    /** 滑杆 / 手势的入口：一改就脱离「跟随系统」，只作用于本窗口。 */
+    fun set(value: Float) {
+        stored = value.coerceIn(SettingsStore.BRIGHTNESS_MIN, 1f)
+        applyToWindow(stored)
+    }
+
+    /** 按位移比例增减（不是绝对值跳变），向上拖变亮。 */
+    fun nudge(delta: Float) = set(level + delta)
+
+    /** 进阅读器：套用上次的亮度；跟随系统就一个属性都不写。 */
+    fun enter() {
+        if (stored > 0f) applyToWindow(stored)
+    }
+
+    /** 离开阅读器：窗口亮度还给系统。 */
+    fun exit() {
+        applyToWindow(null)
+    }
+
+    /** 松手一会儿后才落盘，避免拖动时每帧写一次 SharedPreferences。 */
+    fun persist() {
+        if (stored > 0f && store.readerBrightness != stored) store.readerBrightness = stored
+    }
+
+    private fun applyToWindow(value: Float?) {
+        val w = window ?: return
+        val lp = w.attributes
+        val next = value ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        // 拖动时几乎每帧都会进来，变化不到 0.2% 就不必再惊动窗口管理
+        if (next > 0f && abs(lp.screenBrightness - next) < 0.002f) return
+        lp.screenBrightness = next
+        w.attributes = lp
+    }
+}
+
+/**
+ * 阅读器窗口亮度：进页面套用、离开恢复，改动 320ms 后落盘。
+ *
+ * 小说与漫画阅读器共用同一份偏好（[SettingsStore.readerBrightness]）——
+ * 读者在小说里调暗了，切到漫画不该又亮一下。
+ */
+@Composable
+internal fun rememberReaderBrightness(): ReaderBrightnessState {
+    val context = LocalContext.current
+    val window = remember(context) { context.findActivity()?.window }
+    val store = remember(context) { SettingsStore(context.applicationContext) }
+    val systemLevel = remember(context) { systemBrightnessLevel(context) }
+    val state = remember(window, store) { ReaderBrightnessState(window, store, systemLevel) }
+
+    DisposableEffect(state) {
+        state.enter()
+        onDispose { state.exit() }
+    }
+    LaunchedEffect(state.stored) {
+        if (state.stored > 0f) {
+            delay(320)
+            state.persist()
+        }
+    }
+    return state
+}
+
+/**
+ * 左边缘纵向拖动调亮度。
+ *
+ * 手势仲裁（这个功能最容易做坏的地方）：
+ *  - 只有**按下点落在左侧 1/4** 且**纵向位移越过 12dp**才接管，接管之前一个事件都不消费，
+ *    所以「点左侧翻上一页」、中间点显隐、正常上下滚动全都照原样走；
+ *  - 接管之后在 **Initial 阶段**消费，LazyColumn / 横向分页器在这一帧就已经收不到这次拖动，
+ *    不会出现「一边调亮度一边翻页」；
+ *  - 横向拖动永远不接管，仍归分页器 —— 过阈值时若横向位移压过纵向位移就直接放手。
+ */
+@Composable
+internal fun Modifier.readerBrightnessDrag(
+    onStart: () -> Unit,
+    onDelta: (Float) -> Unit,
+    onEnd: () -> Unit,
+): Modifier {
+    val start = rememberUpdatedState(onStart)
+    val delta = rememberUpdatedState(onDelta)
+    val end = rememberUpdatedState(onEnd)
+    return pointerInput(BRIGHTNESS_LEFT_FRACTION, BrightnessDragThreshold) {
+        val thresholdPx = BrightnessDragThreshold.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (down.position.x > size.width * BRIGHTNESS_LEFT_FRACTION) return@awaitEachGesture
+            val startY = down.position.y
+            var lastY = startY
+            var engaged = false
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial)
+                    .changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                val dy = change.position.y - lastY
+                lastY = change.position.y
+                if (!engaged) {
+                    if (abs(change.position.y - startY) < thresholdPx) continue
+                    // 横向为主的滑动交给翻页 / 分页器，亮度手势主动放手
+                    if (abs(change.position.x - down.position.x) >= abs(change.position.y - startY)) break
+                    engaged = true
+                    start.value()
+                    // 过阈值的那一小段不叠加，免得一上手亮度就跳一截
+                    continue
+                }
+                // 按位移比例累加：拖满一屏高 ≈ 100% 的亮度行程，不会一上手就跳到底
+                delta.value(-dy / size.height)
+                change.consume()
+            }
+            if (engaged) end.value()
+        }
+    }
+}
+
+/**
+ * 亮度浮层：压暗小牌 + 亮度图标 + 百分比，松手 900ms 后淡出。
+ *
+ * 压在正文上不能用卡片白（`MiuixTheme.colorScheme.surface`）—— 一块白牌盖在纸上
+ * 看着像排版错了；只能用 [ScrimBar] 底 + 白字，和顶 / 底栏是同一套观感。
+ */
+@Composable
+internal fun ReaderBrightnessHud(
+    active: Boolean,
+    level: Float,
+    modifier: Modifier = Modifier,
+) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(active) {
+        if (active) {
+            visible = true
+        } else if (visible) {
+            delay(900)
+            visible = false
+        }
+    }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(FolioMotion.Instant)),
+        exit = fadeOut(tween(FolioMotion.Normal)),
+        modifier = modifier,
+    ) {
+        Surface(
+            shape = G2RoundedCornerShape(BrightnessHudRadius),
+            color = ScrimBar,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.BrightnessMedium,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = Color.White,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "${(level * 100).roundToInt()}%",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = Color.White,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** 系统当前亮度（0–1）。读不到（个别 ROM / 省电策略）就当中性值 65%。 */
+private fun systemBrightnessLevel(context: Context): Float = runCatching {
+    Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f
+}.getOrDefault(0.65f).coerceIn(SettingsStore.BRIGHTNESS_MIN, 1f)
+
+/** 从任意 Context 里找 Activity：写窗口属性必须落在 Activity 的 Window 上。 */
+private fun Context.findActivity(): Activity? {
+    var ctx: Context? = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
 }
 
 internal const val CLOUD_NEED_CONNECT = "云端书需要连接桌面端才能阅读"
