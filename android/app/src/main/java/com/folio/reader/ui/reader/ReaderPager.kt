@@ -48,11 +48,11 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.folio.reader.core.Chapter
 import com.folio.reader.core.Paragraph
+import com.folio.reader.ui.LocalReadingPalette
 import com.folio.reader.ui.PageTurn
 import com.folio.reader.ui.ReaderColumn
 import com.folio.reader.ui.ReaderPagerTopInset
-import io.github.alexzhirkevich.cupertino.CupertinoText
-import io.github.alexzhirkevich.cupertino.theme.CupertinoTheme
+import top.yukonga.miuix.kmp.basic.Text
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
@@ -216,6 +216,8 @@ fun ReaderPager(
     }
 
     val gutter = maxOf(0.dp, (LocalConfiguration.current.screenWidthDp.dp - ReaderColumn) / 2)
+    // 页脚小字用当前纸色的次级灰，跟正文同一套纸色，不跟 HyperOS 卡片色走
+    val softColor = LocalReadingPalette.current.soft
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         // 预留给顶栏：翻页模式下正文不钻到 HUD 底下，页面顶部保持一条纸边
@@ -305,18 +307,18 @@ fun ReaderPager(
                 .padding(horizontal = (pagePadding + 2).dp + gutter, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CupertinoText(
+            Text(
                 text = chapterTitle.ifBlank { "—" },
                 modifier = Modifier.weight(1f),
                 style = kickerStyle,
-                color = CupertinoTheme.colorScheme.secondaryLabel,
+                color = softColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            CupertinoText(
+            Text(
                 text = if (pages.isEmpty()) "—" else "${pagerState.currentPage + 1} / ${pages.size}",
                 style = kickerStyle,
-                color = CupertinoTheme.colorScheme.secondaryLabel,
+                color = softColor,
                 maxLines = 1,
             )
         }
@@ -336,7 +338,7 @@ private fun PageView(
     bookmarkedParas: Set<Int>,
     highlightedParas: Set<Int>,
 ) {
-    val palette = CupertinoTheme.colorScheme
+    val palette = LocalReadingPalette.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -346,13 +348,13 @@ private fun PageView(
             when (block) {
                 is PageBlock.Heading -> {
                     Column(Modifier.fillMaxWidth()) {
-                        CupertinoText(
+                        Text(
                             text = "第 ${block.number.toString().padStart(2, '0')} 章",
                             style = kickerStyle,
                             color = palette.accent,
                         )
                         Spacer(Modifier.height(6.dp))
-                        CupertinoText(text = block.title, style = headingStyle, color = palette.label)
+                        Text(text = block.title, style = headingStyle, color = palette.ink)
                         Spacer(Modifier.height(paragraphGap))
                     }
                 }
@@ -381,7 +383,7 @@ private fun PageView(
                             )
                             Spacer(Modifier.width(6.dp))
                         }
-                        CupertinoText(
+                        Text(
                             text = block.text,
                             modifier = Modifier.weight(1f),
                             style = bodyStyle.copy(
@@ -391,7 +393,7 @@ private fun PageView(
                                     TextIndent.None
                                 }
                             ),
-                            color = palette.label,
+                            color = palette.ink,
                         )
                     }
                     Spacer(Modifier.height(paragraphGap))

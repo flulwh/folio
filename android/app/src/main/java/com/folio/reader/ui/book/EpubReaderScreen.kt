@@ -1,8 +1,6 @@
 package com.folio.reader.ui.book
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -18,32 +16,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.commitNow
 import com.folio.reader.R
+import com.folio.reader.ui.GroupRadius
 import com.folio.reader.ui.MinTouchTarget
 import com.folio.reader.ui.PageContentMaxWidth
 import com.folio.reader.ui.model.EpubModel
 import com.folio.reader.ui.readingPalette
-import io.github.alexzhirkevich.cupertino.CupertinoActivityIndicator
-import io.github.alexzhirkevich.cupertino.CupertinoButton
-import io.github.alexzhirkevich.cupertino.CupertinoButtonDefaults
-import io.github.alexzhirkevich.cupertino.CupertinoIcon
-import io.github.alexzhirkevich.cupertino.CupertinoIconButton
-import io.github.alexzhirkevich.cupertino.CupertinoText
-import io.github.alexzhirkevich.cupertino.icons.CupertinoIcons
-import io.github.alexzhirkevich.cupertino.icons.outlined.ChevronBackward
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.icons.useful.Back
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val EPUB_HOST_TAG = "epub-host"
 
@@ -52,6 +51,8 @@ private const val EPUB_HOST_TAG = "epub-host"
  *
  * 正文由 Readium 的 WebView 渲染（`EpubHostFragment` 里），
  * Compose 只负责加载态、失败提示、返回按钮，以及把 Fragment 挂进容器。
+ * 这一层是 HyperOS 形态：返回键用 Miuix 的 IconButton（按下有反馈），
+ * 标题走 HyperOS 的 17sp 字阶，下面一条发丝线；容器与正文完全不动。
  */
 @Composable
 fun EpubReaderScreen(model: EpubModel, onBack: () -> Unit) {
@@ -67,35 +68,34 @@ fun EpubReaderScreen(model: EpubModel, onBack: () -> Unit) {
                 .widthIn(max = PageContentMaxWidth)
                 .fillMaxWidth()
                 .align(Alignment.CenterHorizontally)
-                .background(palette.bg.copy(alpha = 0.94f))
+                .background(palette.bg)
                 .statusBarsPadding(),
         ) {
             Box(Modifier.fillMaxWidth().height(MinTouchTarget)) {
-                val source = remember { MutableInteractionSource() }
-                Box(
-                    Modifier
-                        .align(Alignment.CenterStart)
-                        .size(MinTouchTarget)
-                        .clickable(interactionSource = source, indication = null, onClick = onBack),
-                    contentAlignment = Alignment.Center,
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    minWidth = MinTouchTarget,
+                    minHeight = MinTouchTarget,
+                    cornerRadius = GroupRadius,
                 ) {
-                    CupertinoIcon(
-                        imageVector = CupertinoIcons.Outlined.ChevronBackward,
+                    Icon(
+                        imageVector = MiuixIcons.Useful.Back,
                         contentDescription = "返回",
+                        modifier = Modifier.size(22.dp),
                         tint = palette.accent,
                     )
                 }
-                CupertinoText(
+                Text(
                     text = state.book?.title ?: "EPUB",
                     modifier = Modifier.align(Alignment.Center).padding(horizontal = 52.dp),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MiuixTheme.textStyles.headline1,
                     color = palette.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Box(Modifier.fillMaxWidth().height(0.5.dp).background(palette.line))
+            HorizontalDivider(color = palette.line)
         }
 
         BoxWithConstraints(
@@ -121,7 +121,15 @@ fun EpubReaderScreen(model: EpubModel, onBack: () -> Unit) {
                     Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CupertinoActivityIndicator(size = 28.dp, color = palette.soft)
+                    CircularProgressIndicator(
+                        progress = null,
+                        size = 28.dp,
+                        strokeWidth = 2.5.dp,
+                        colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                            foregroundColor = palette.soft,
+                            backgroundColor = palette.soft.copy(alpha = 0.16f),
+                        ),
+                    )
                 }
 
                 else -> {
@@ -166,27 +174,27 @@ private fun EpubError(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
-        // iOS 11 的错误页：一行 17sp 标题 + 一行 13sp 说明 + 实心按钮，
-        // 不做插画也不做红字，失败原因交给正文。
-        CupertinoText(
+        // 失败页照 HyperOS 的写法：一行标题 + 一行灰色说明 + 一颗实心蓝按钮，
+        // 不做插画，失败原因交给正文。
+        Text(
             text = "打不开这本书",
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MiuixTheme.textStyles.title4,
             color = ink,
         )
         Spacer(Modifier.height(6.dp))
-        CupertinoText(
+        Text(
             text = message,
-            fontSize = 13.sp,
+            style = MiuixTheme.textStyles.footnote1,
             color = soft,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(18.dp))
-        CupertinoButton(
-            onClick = onRetry,
-            colors = CupertinoButtonDefaults.filledButtonColors(),
-        ) {
-            CupertinoText(text = "重试", fontSize = 14.sp)
+        Button(onClick = onRetry, colors = ButtonDefaults.buttonColorsPrimary()) {
+            Text(
+                text = "重试",
+                style = MiuixTheme.textStyles.button,
+                color = MiuixTheme.colorScheme.onPrimary,
+            )
         }
     }
 }

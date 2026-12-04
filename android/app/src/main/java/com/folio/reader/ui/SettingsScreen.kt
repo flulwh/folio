@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,38 +36,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.folio.reader.data.ConnectionState
 import com.folio.reader.data.SettingsStore
 import com.folio.reader.net.Notice
-import io.github.alexzhirkevich.cupertino.CupertinoButton
-import io.github.alexzhirkevich.cupertino.CupertinoButtonDefaults
-import io.github.alexzhirkevich.cupertino.CupertinoHorizontalDivider
-import io.github.alexzhirkevich.cupertino.CupertinoIcon
-import io.github.alexzhirkevich.cupertino.CupertinoNavigationTitle
-import io.github.alexzhirkevich.cupertino.CupertinoScaffold
-import io.github.alexzhirkevich.cupertino.CupertinoSegmentedControl
-import io.github.alexzhirkevich.cupertino.CupertinoSegmentedControlTab
-import io.github.alexzhirkevich.cupertino.CupertinoSlider
-import io.github.alexzhirkevich.cupertino.CupertinoSwitch
-import io.github.alexzhirkevich.cupertino.CupertinoText
-import io.github.alexzhirkevich.cupertino.CupertinoTextField
-import io.github.alexzhirkevich.cupertino.ExperimentalCupertinoApi
-import io.github.alexzhirkevich.cupertino.icons.CupertinoIcons
-import io.github.alexzhirkevich.cupertino.icons.outlined.ChevronBackward
-import io.github.alexzhirkevich.cupertino.section.CupertinoSection
-import io.github.alexzhirkevich.cupertino.section.SectionItem
-import io.github.alexzhirkevich.cupertino.section.SectionLink
-import io.github.alexzhirkevich.cupertino.section.SectionScope
-import io.github.alexzhirkevich.cupertino.section.SectionStyle
-import io.github.alexzhirkevich.cupertino.section.section
-import io.github.alexzhirkevich.cupertino.theme.CupertinoTheme
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.extra.SuperArrow
+import top.yukonga.miuix.kmp.extra.SuperDropdown
+import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -83,13 +73,15 @@ private val DirectionChoices = listOf(
 private val AutoScrollChoices = listOf("慢", "稳", "快", "疾")
 
 /**
- * 设置页（Cupertino）。
+ * 设置页（HyperOS / Miuix）。
  *
- * 六组 InsetGrouped 分组：连接 / 同步 / 排版 / 翻页 / 外观 / 本机 / 公告。
- * 开关、滑杆、下拉全部用 Cupertino 原生件，只有「排版预览」与「底色选择」是内容块。
- * 4.7 把原来一整块「阅读」拆成排版 / 翻页 / 外观三组：一组十几行太难扫。
+ * 形态是小米澎湃 OS 设置页的那一套：折叠大标题 → 分组小标题 → 白卡片，
+ * 卡片里一行一件事（开关行 / 箭头行 / 下拉行 / 滑杆行），行与行之间一条
+ * 从左侧 16dp 起的发丝线，一组最后一行下面不画线。
+ *
+ * 九组：连接 / 同步 / 排版 / 翻页 / 外观 / 本机 / 书籍下载 / 公告 / 作者。
+ * 只有「排版预览」「底色选择」「连接动作」「诊断信息」是自绘内容块。
  */
-@OptIn(ExperimentalCupertinoApi::class)
 @Composable
 fun SettingsScreen(
     model: SettingsModel,
@@ -106,7 +98,7 @@ fun SettingsScreen(
     val update by vm.updateState.collectAsStateWithLifecycle()
     val notices by vm.noticeState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val scheme = CupertinoTheme.colorScheme
+    val scheme = MiuixTheme.colorScheme
     var showDiagnostics by remember { mutableStateOf(false) }
 
     var urlText by remember { mutableStateOf(state.serverUrl) }
@@ -123,173 +115,92 @@ fun SettingsScreen(
         modifier = Modifier.fillMaxSize(),
         onBack = onBack,
         bottomBar = bottomBar,
+        largeTitle = true,
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().folioScroll(),
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding(),
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
         ) {
-            // iOS 11 的大标题：顶部 34sp，上滑后收进顶栏。
-            item("nav-title") {
-                CupertinoNavigationTitle {
-                    CupertinoText(text = "设置")
-                }
-            }
-
             /* ---------------- 连接 ---------------- */
             item("connect") {
                 Reveal(index = 0) {
-                    CupertinoSection(style = SectionStyle.InsetGrouped, title = sectionTitle("连接")) {
-                        Item(key = "url") {
-                            CupertinoTextField(
-                                value = urlText,
-                                onValueChange = {
-                                    urlText = it
-                                    vm.updateServerUrl(it)
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                placeholder = {
-                                    CupertinoText(
-                                        text = "http://192.168.1.20:7788",
-                                        fontSize = 16.sp,
-                                        color = scheme.placeholderText,
-                                    )
-                                },
-                            )
-                        }
-                        Item(key = "token") {
-                            CupertinoTextField(
-                                value = tokenText,
-                                onValueChange = {
-                                    tokenText = it
-                                    vm.updateToken(it)
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                placeholder = {
-                                    CupertinoText(
-                                        text = "访问码（桌面端「设置 → 网络」）",
-                                        fontSize = 16.sp,
-                                        color = scheme.placeholderText,
-                                    )
-                                },
-                            )
-                        }
-                        Item(key = "actions") {
-                            Column {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    CupertinoButton(
-                                        onClick = { vm.testConnection() },
-                                        enabled = !state.searching,
-                                        colors = CupertinoButtonDefaults.filledButtonColors(),
-                                    ) {
-                                        CupertinoText(text = "测试连接", fontSize = 13.sp)
-                                    }
-                                    if (state.searching) {
-                                        CupertinoButton(
-                                            onClick = { vm.cancelDiscover() },
-                                            colors = CupertinoButtonDefaults.grayButtonColors(),
-                                        ) {
-                                            CupertinoText(text = "取消", fontSize = 13.sp)
-                                        }
-                                    } else if (state.connection != ConnectionState.UNKNOWN) {
-                                        CupertinoButton(
-                                            onClick = { vm.disconnect() },
-                                            colors = CupertinoButtonDefaults.grayButtonColors(),
-                                        ) {
-                                            CupertinoText(text = "断开", fontSize = 13.sp)
-                                        }
-                                    }
-                                    Spacer(Modifier.weight(1f))
-                                    CupertinoText(
-                                        text = if (state.searching) "搜索中…" else "搜索桌面端",
-                                        modifier = Modifier
-                                            .clickable(enabled = !state.searching) { vm.discover { } }
-                                            .padding(horizontal = 4.dp, vertical = 6.dp),
-                                        fontSize = 13.sp,
-                                        color = if (state.searching) scheme.tertiaryLabel else scheme.accent,
-                                        maxLines = 1,
-                                    )
-                                }
-                                Spacer(Modifier.height(10.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val dotColor by animateColorAsState(
-                                        targetValue = if (state.connection.healthy) scheme.accent else scheme.secondaryLabel,
-                                        animationSpec = tween(FolioMotion.Normal, easing = FolioMotion.Easing),
-                                        label = "connection-dot",
-                                    )
-                                    Box(
-                                        Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(dotColor)
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    CupertinoText(
-                                        text = if (state.connection.healthy) {
-                                            state.connectionDetail.ifBlank { state.connection.label }
-                                        } else {
-                                            state.connection.label
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        fontSize = 12.sp,
-                                        color = scheme.secondaryLabel,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
+                    FolioSectionHeader(text = "连接")
+                    Spacer(Modifier.height(LabelGap))
+                    FolioGroupCard {
+                        TextField(
+                            value = urlText,
+                            onValueChange = {
+                                urlText = it
+                                vm.updateServerUrl(it)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = RowInset, vertical = 6.dp),
+                            insideMargin = DpSize(14.dp, 14.dp),
+                            cornerRadius = 12.dp,
+                            label = "服务器地址",
+                            useLabelAsPlaceholder = true,
+                            textStyle = MiuixTheme.textStyles.body1,
+                            singleLine = true,
+                        )
+                        TextField(
+                            value = tokenText,
+                            onValueChange = {
+                                tokenText = it
+                                vm.updateToken(it)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = RowInset, vertical = 6.dp),
+                            insideMargin = DpSize(14.dp, 14.dp),
+                            cornerRadius = 12.dp,
+                            label = "访问码（桌面端「设置 → 网络」）",
+                            useLabelAsPlaceholder = true,
+                            textStyle = MiuixTheme.textStyles.body1,
+                            singleLine = true,
+                        )
+                        FolioCardDivider()
+                        ConnectionActions(
+                            state = state,
+                            onTest = { vm.testConnection() },
+                            onCancel = { vm.cancelDiscover() },
+                            onDisconnect = { vm.disconnect() },
+                            onDiscover = { vm.discover { } },
+                        )
+                        FolioCardDivider()
                         if (state.discovered.isNotEmpty()) {
                             state.discovered.forEach { url ->
-                                Item(key = "discovered-$url") {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                urlText = url
-                                                vm.updateServerUrl(url)
-                                            },
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        CupertinoText(
-                                            text = url,
-                                            modifier = Modifier.weight(1f),
-                                            fontSize = 13.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = scheme.label,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        CupertinoText(text = "填入", fontSize = 12.sp, color = scheme.accent)
-                                    }
-                                }
+                                DiscoveredRow(
+                                    url = url,
+                                    onClick = {
+                                        urlText = url
+                                        vm.updateServerUrl(url)
+                                    },
+                                )
+                                FolioCardDivider()
                             }
                         } else {
-                            Item(key = "discover-hint") {
-                                CupertinoText(
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = RowInset, vertical = 14.dp),
+                            ) {
+                                Text(
                                     text = "桌面端要开着「局域网面板」；端口在桌面端「设置 → 网络」里。",
-                                    modifier = Modifier.fillMaxWidth(),
-                                    fontSize = 12.sp,
-                                    color = scheme.secondaryLabel,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = scheme.onSurfaceVariantSummary,
                                 )
                             }
+                            FolioCardDivider()
                         }
-                        Item(key = "sync-entry") {
-                            SectionLink(
-                                onClick = onOpenSyncStatus,
-                                caption = { CupertinoText(text = "逐本查看", fontSize = 12.sp) },
-                            ) {
-                                CupertinoText(text = "同步状态", fontSize = 17.sp, color = scheme.label)
-                            }
-                        }
+                        SuperArrow(
+                            title = "同步状态",
+                            summary = "逐本查看",
+                            onClick = onOpenSyncStatus,
+                        )
                     }
                 }
             }
@@ -297,57 +208,51 @@ fun SettingsScreen(
             /* ---------------- 同步 ---------------- */
             item("sync") {
                 Reveal(index = 1) {
-                    CupertinoSection(style = SectionStyle.InsetGrouped, title = sectionTitle("同步")) {
-                        SwitchItem(
+                    FolioSectionHeader(text = "同步")
+                    Spacer(Modifier.height(LabelGap))
+                    FolioGroupCard {
+                        SuperSwitch(
                             title = "自动同步",
                             summary = "连上桌面端时自动对齐书架与进度",
                             checked = state.autoSync,
                             onCheckedChange = vm::updateAutoSync,
                         )
-                        SwitchItem(
+                        FolioCardDivider()
+                        SuperSwitch(
                             title = "自动上传 20MB 以内的书",
                             summary = "更大的书等你点「下载到手机」",
                             checked = state.autoTransferUnder20MB,
                             onCheckedChange = vm::updateAutoTransfer,
                         )
-                        SwitchItem(
+                        FolioCardDivider()
+                        SuperSwitch(
                             title = "仅在 Wi-Fi 下传输",
                             summary = "按流量计费的网络里打开它",
                             checked = state.wifiOnly,
                             onCheckedChange = vm::updateWifiOnly,
                         )
-                        SwitchItem(
+                        FolioCardDivider()
+                        SuperSwitch(
                             title = "未连接时隐藏在线书",
                             summary = "免得点进去只看到一句报错",
                             checked = state.hideRemoteWhenOffline,
                             onCheckedChange = vm::updateHideRemote,
                         )
-                        Item(key = "sync-now") {
-                            SectionLink(
-                                onClick = { if (!shelf.syncing) vm.syncNow() },
-                                enabled = !shelf.syncing,
-                                caption = { CupertinoText(text = lastSyncLabel(state.lastSyncAt), fontSize = 12.sp) },
-                            ) {
-                                CupertinoText(
-                                    text = if (shelf.syncing) "同步中…" else "立即同步",
-                                    fontSize = 17.sp,
-                                    color = scheme.label,
-                                )
-                            }
-                        }
+                        FolioCardDivider()
+                        SuperArrow(
+                            title = if (shelf.syncing) "同步中…" else "立即同步",
+                            summary = lastSyncLabel(state.lastSyncAt),
+                            enabled = !shelf.syncing,
+                            onClick = { if (!shelf.syncing) vm.syncNow() },
+                        )
                         if (state.conflictCount > 0) {
-                            Item(key = "conflicts") {
-                                SectionLink(
-                                    onClick = onOpenSyncStatus,
-                                    caption = { CupertinoText(text = "同名不同内容，需要你选保留哪一版", fontSize = 12.sp) },
-                                ) {
-                                    CupertinoText(
-                                        text = "${state.conflictCount} 处冲突",
-                                        fontSize = 17.sp,
-                                        color = scheme.accent,
-                                    )
-                                }
-                            }
+                            FolioCardDivider()
+                            SuperArrow(
+                                title = "${state.conflictCount} 处冲突",
+                                summary = "同名不同内容，需要你选保留哪一版",
+                                titleColor = BasicComponentDefaults.titleColor(color = scheme.primary),
+                                onClick = onOpenSyncStatus,
+                            )
                         }
                     }
                 }
@@ -356,9 +261,18 @@ fun SettingsScreen(
             /* ---------------- 排版 ---------------- */
             item("typeset") {
                 Reveal(index = 2) {
-                    CupertinoSection(style = SectionStyle.InsetGrouped, title = sectionTitle("排版")) {
-                        Item(key = "preview") { ReadingPreview(state) }
-                        SliderItem(
+                    FolioSectionHeader(text = "排版")
+                    Spacer(Modifier.height(LabelGap))
+                    FolioGroupCard {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = RowInset, vertical = 14.dp),
+                        ) {
+                            ReadingPreview(state)
+                        }
+                        FolioCardDivider()
+                        FolioSliderRow(
                             title = "字号",
                             valueLabel = "${state.fontSizeSp.roundToInt()}sp",
                             value = state.fontSizeSp.coerceIn(12f, 32f),
@@ -366,7 +280,8 @@ fun SettingsScreen(
                             minValue = 12f,
                             maxValue = 32f,
                         )
-                        SliderItem(
+                        FolioCardDivider()
+                        FolioSliderRow(
                             title = "行距",
                             valueLabel = String.format(Locale.US, "%.2f×", state.lineHeight),
                             value = state.lineHeight.coerceIn(1.3f, 2.4f),
@@ -374,7 +289,8 @@ fun SettingsScreen(
                             minValue = 1.3f,
                             maxValue = 2.4f,
                         )
-                        SliderItem(
+                        FolioCardDivider()
+                        FolioSliderRow(
                             title = "字距",
                             valueLabel = String.format(Locale.US, "%.3f em", state.letterSpacingEm),
                             value = state.letterSpacingEm.coerceIn(0f, 0.12f),
@@ -382,7 +298,8 @@ fun SettingsScreen(
                             minValue = 0f,
                             maxValue = 0.12f,
                         )
-                        SliderItem(
+                        FolioCardDivider()
+                        FolioSliderRow(
                             title = "段距",
                             valueLabel = String.format(Locale.US, "%.2f×", state.paragraphSpacing),
                             value = state.paragraphSpacing.coerceIn(0f, 2f),
@@ -390,7 +307,8 @@ fun SettingsScreen(
                             minValue = 0f,
                             maxValue = 2f,
                         )
-                        SliderItem(
+                        FolioCardDivider()
+                        FolioSliderRow(
                             title = "页边距",
                             valueLabel = "${state.pagePadding}dp",
                             value = state.pagePadding.toFloat().coerceIn(12f, 48f),
@@ -398,33 +316,31 @@ fun SettingsScreen(
                             minValue = 12f,
                             maxValue = 48f,
                         )
-                        SwitchItem(
+                        FolioCardDivider()
+                        SuperSwitch(
                             title = "首行缩进",
                             summary = "每段首行缩进两个字符",
                             checked = state.firstLineIndent,
                             onCheckedChange = vm::updateFirstLineIndent,
                         )
-                        Item(key = "font-family") {
-                            SegmentedRow(
-                                title = "系统字体",
-                                options = listOf("宋体", "黑体"),
-                                selectedIndex = if (state.fontFamily == SettingsStore.FONT_SANS) 1 else 0,
-                                onSelect = { index ->
-                                    vm.selectUserFont("")
-                                    vm.updateFontFamily(
-                                        if (index == 1) SettingsStore.FONT_SANS else SettingsStore.FONT_SERIF
-                                    )
-                                },
-                            )
-                        }
-                        Item(key = "font-store") {
-                            SectionLink(
-                                onClick = onOpenFontStore,
-                                caption = { CupertinoText(text = "开源中文字体，与桌面端同一份目录", fontSize = 12.sp) },
-                            ) {
-                                CupertinoText(text = "字体商店", fontSize = 17.sp, color = scheme.label)
-                            }
-                        }
+                        FolioCardDivider()
+                        SuperDropdown(
+                            items = listOf("宋体", "黑体"),
+                            selectedIndex = if (state.fontFamily == SettingsStore.FONT_SANS) 1 else 0,
+                            title = "系统字体",
+                            onSelectedIndexChange = { index ->
+                                vm.selectUserFont("")
+                                vm.updateFontFamily(
+                                    if (index == 1) SettingsStore.FONT_SANS else SettingsStore.FONT_SERIF
+                                )
+                            },
+                        )
+                        FolioCardDivider()
+                        SuperArrow(
+                            title = "字体商店",
+                            summary = "开源中文字体，与桌面端同一份目录",
+                            onClick = onOpenFontStore,
+                        )
                     }
                 }
             }
@@ -432,40 +348,39 @@ fun SettingsScreen(
             /* ---------------- 翻页 ---------------- */
             item("paging") {
                 Reveal(index = 3) {
-                    CupertinoSection(style = SectionStyle.InsetGrouped, title = sectionTitle("翻页")) {
-                        Item(key = "mode") {
-                            SegmentedRow(
-                                title = "阅读方式",
-                                options = listOf("上下滚动", "左右翻页"),
-                                selectedIndex = if (state.readingMode == SettingsStore.MODE_PAGED) 1 else 0,
-                                onSelect = {
-                                    vm.updateReadingMode(
-                                        if (it == 1) SettingsStore.MODE_PAGED else SettingsStore.MODE_SCROLL
-                                    )
-                                },
-                            )
-                        }
-                        Item(key = "auto-scroll") {
-                            SegmentedRow(
-                                title = "自动滚动",
-                                options = AutoScrollChoices,
-                                selectedIndex = state.autoScrollSpeed.coerceIn(0, AutoScrollChoices.lastIndex),
-                                onSelect = vm::updateAutoScrollSpeed,
-                            )
-                        }
-                        Item(key = "comic-direction") {
-                            SegmentedRow(
-                                title = "漫画方向",
-                                options = DirectionChoices.map { it.first },
-                                selectedIndex = DirectionChoices
-                                    .indexOfFirst { it.second == state.comicDirection }
-                                    .coerceAtLeast(0),
-                                onSelect = { index ->
-                                    vm.updateComicDirection(DirectionChoices[index].second)
-                                },
-                            )
-                        }
-                        SwitchItem(
+                    FolioSectionHeader(text = "翻页")
+                    Spacer(Modifier.height(LabelGap))
+                    FolioGroupCard {
+                        SuperDropdown(
+                            items = listOf("上下滚动", "左右翻页"),
+                            selectedIndex = if (state.readingMode == SettingsStore.MODE_PAGED) 1 else 0,
+                            title = "阅读方式",
+                            onSelectedIndexChange = {
+                                vm.updateReadingMode(
+                                    if (it == 1) SettingsStore.MODE_PAGED else SettingsStore.MODE_SCROLL
+                                )
+                            },
+                        )
+                        FolioCardDivider()
+                        SuperDropdown(
+                            items = AutoScrollChoices,
+                            selectedIndex = state.autoScrollSpeed.coerceIn(0, AutoScrollChoices.lastIndex),
+                            title = "自动滚动",
+                            onSelectedIndexChange = vm::updateAutoScrollSpeed,
+                        )
+                        FolioCardDivider()
+                        SuperDropdown(
+                            items = DirectionChoices.map { it.first },
+                            selectedIndex = DirectionChoices
+                                .indexOfFirst { it.second == state.comicDirection }
+                                .coerceAtLeast(0),
+                            title = "漫画方向",
+                            onSelectedIndexChange = { index ->
+                                vm.updateComicDirection(DirectionChoices[index].second)
+                            },
+                        )
+                        FolioCardDivider()
+                        SuperSwitch(
                             title = "保持常亮",
                             summary = "阅读时不熄屏",
                             checked = state.keepScreenOn,
@@ -478,9 +393,15 @@ fun SettingsScreen(
             /* ---------------- 外观 ---------------- */
             item("appearance") {
                 Reveal(index = 4) {
-                    CupertinoSection(style = SectionStyle.InsetGrouped, title = sectionTitle("外观")) {
-                        Item(key = "palette") {
-                            PaletteRow(
+                    FolioSectionHeader(text = "外观")
+                    Spacer(Modifier.height(LabelGap))
+                    FolioGroupCard {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = RowInset, vertical = 16.dp),
+                        ) {
+                            FolioPaletteSelector(
                                 selectedId = state.themePreset,
                                 onSelect = vm::updateThemePreset,
                             )
@@ -492,143 +413,89 @@ fun SettingsScreen(
             /* ---------------- 本机 ---------------- */
             item("local") {
                 Reveal(index = 5) {
-                    CupertinoSection(style = SectionStyle.InsetGrouped, title = sectionTitle("本机")) {
-                        Item(key = "local-bytes") { ValueRow(title = "本机正文", value = formatSize(state.localBytes)) }
-                        Item(key = "memory") { ValueRow(title = "内存缓存", value = formatSize(state.memoryBytes)) }
-                        Item(key = "disk") {
-                            ValueRow(
-                                title = "磁盘缓存",
-                                value = if (state.cacheIsZero) "0 B ✓" else formatSize(state.cacheBytes),
-                                valueColor = if (state.cacheIsZero) scheme.accent else null,
-                            )
-                        }
-                        Item(key = "clear-cache") {
-                            SectionLink(
-                                onClick = { vm.clearMemoryCache() },
-                                caption = { CupertinoText(text = "3.0 起正文不留磁盘副本", fontSize = 12.sp) },
-                            ) {
-                                CupertinoText(text = "清空内存缓存", fontSize = 17.sp, color = scheme.label)
-                            }
-                        }
-                        Item(key = "version") { ValueRow(title = "本机版本", value = state.appVersion) }
-                        Item(key = "check-update") {
-                            SectionLink(
-                                onClick = { vm.checkUpdate() },
-                                enabled = !update.checking,
-                                caption = {
-                                    CupertinoText(
-                                        text = updateCaptionOf(update),
-                                        fontSize = 12.sp,
-                                        color = if (update.error.isNotBlank()) BrandNegative else scheme.secondaryLabel,
-                                    )
-                                },
-                            ) {
-                                CupertinoText(
-                                    text = if (update.checking) "检查中…" else "检查更新",
-                                    fontSize = 17.sp,
-                                    color = scheme.label,
-                                )
-                            }
-                        }
+                    FolioSectionHeader(text = "本机")
+                    Spacer(Modifier.height(LabelGap))
+                    FolioGroupCard {
+                        ValueRow(title = "本机正文", value = formatSize(state.localBytes))
+                        FolioCardDivider()
+                        ValueRow(title = "内存缓存", value = formatSize(state.memoryBytes))
+                        FolioCardDivider()
+                        ValueRow(
+                            title = "磁盘缓存",
+                            value = if (state.cacheIsZero) "0 B ✓" else formatSize(state.cacheBytes),
+                            valueColor = if (state.cacheIsZero) scheme.primary else null,
+                        )
+                        FolioCardDivider()
+                        SuperArrow(
+                            title = "清空内存缓存",
+                            summary = "3.0 起正文不留磁盘副本",
+                            onClick = { vm.clearMemoryCache() },
+                        )
+                        FolioCardDivider()
+                        ValueRow(title = "本机版本", value = state.appVersion)
+                        FolioCardDivider()
+                        SuperArrow(
+                            title = if (update.checking) "检查中…" else "检查更新",
+                            summary = updateCaptionOf(update),
+                            summaryColor = if (update.error.isNotBlank()) {
+                                BasicComponentDefaults.summaryColor(color = BrandNegative)
+                            } else {
+                                BasicComponentDefaults.summaryColor()
+                            },
+                            enabled = !update.checking,
+                            onClick = { vm.checkUpdate() },
+                        )
                         if (update.hasUpdate) {
                             val downloadUrl = update.apkUrl.ifBlank { update.releaseUrl }
-                            Item(key = "download-update") {
-                                SectionLink(
-                                    onClick = { openInBrowser(context, downloadUrl) },
-                                    enabled = downloadUrl.isNotBlank(),
-                                    caption = {
-                                        CupertinoText(
-                                            text = update.notes.lineSequence()
-                                                .firstOrNull { it.isNotBlank() }
-                                                ?.trim()
-                                                ?.take(60)
-                                                .orEmpty(),
-                                            fontSize = 12.sp,
-                                        )
-                                    },
-                                ) {
-                                    CupertinoText(
-                                        text = "下载 v${update.latestVersion}",
-                                        fontSize = 17.sp,
-                                        color = scheme.accent,
-                                    )
-                                }
-                            }
-                        }
-                        Item(key = "server-version") {
-                            ValueRow(
-                                title = "桌面端",
-                                value = state.serverVersion.ifBlank { "未连接" },
+                            FolioCardDivider()
+                            SuperArrow(
+                                title = "下载 v${update.latestVersion}",
+                                summary = update.notes.lineSequence()
+                                    .firstOrNull { it.isNotBlank() }
+                                    ?.trim()
+                                    ?.take(60)
+                                    .orEmpty(),
+                                titleColor = BasicComponentDefaults.titleColor(color = scheme.primary),
+                                enabled = downloadUrl.isNotBlank(),
+                                onClick = { openInBrowser(context, downloadUrl) },
                             )
                         }
-                        Item(key = "diagnostics") {
-                            SectionLink(
-                                onClick = { showDiagnostics = !showDiagnostics },
-                                caption = {
-                                    CupertinoText(
-                                        text = state.connectionDetail.ifBlank { "还没有连过桌面端" },
-                                        fontSize = 12.sp,
-                                    )
-                                },
-                            ) {
-                                CupertinoText(
-                                    text = if (showDiagnostics) "诊断信息 · 收起" else "诊断信息 · 展开",
-                                    fontSize = 17.sp,
-                                    color = scheme.label,
-                                )
-                            }
-                        }
+                        FolioCardDivider()
+                        ValueRow(
+                            title = "桌面端",
+                            value = state.serverVersion.ifBlank { "未连接" },
+                        )
+                        FolioCardDivider()
+                        SuperArrow(
+                            title = "诊断信息",
+                            summary = state.connectionDetail.ifBlank { "还没有连过桌面端" },
+                            rightText = if (showDiagnostics) "收起" else "展开",
+                            onClick = { showDiagnostics = !showDiagnostics },
+                        )
                         if (showDiagnostics) {
-                            Item(key = "diagnostics-body") {
-                                Column {
-                                    CupertinoText(
-                                        text = state.connectionDetail.ifBlank { "还没有连过桌面端" },
-                                        fontSize = 12.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = scheme.secondaryLabel,
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    CupertinoText(
-                                        text = "连接状态：${state.connection.label}",
-                                        fontSize = 12.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = scheme.secondaryLabel,
-                                    )
-                                }
-                            }
+                            FolioCardDivider()
+                            DiagnosticsRow(state)
                         }
-                        val message = state.message ?: shelf.message
-                        if (!message.isNullOrBlank()) {
-                            Item(key = "message") {
-                                CupertinoText(
-                                    text = message,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    fontSize = 12.sp,
-                                    color = scheme.accent,
-                                )
-                            }
-                        }
+                    }
+                    val message = state.message ?: shelf.message
+                    if (!message.isNullOrBlank()) {
+                        Spacer(Modifier.height(LabelGap))
+                        FolioNotice(text = message, negative = false)
                     }
                 }
             }
 
-            /* ---------------- 独立书源 ---------------- */
+            /* ---------------- 书籍下载 ---------------- */
             item("sources") {
                 Reveal(index = 6) {
-                    CupertinoSection(style = SectionStyle.InsetGrouped, title = sectionTitle("书籍下载")) {
-                        Item(key = "source-center") {
-                            SectionLink(
-                                onClick = onOpenSources,
-                                caption = {
-                                    CupertinoText(
-                                        text = "奇书网公开 TXT，下载到本机离线阅读",
-                                        fontSize = 12.sp,
-                                    )
-                                },
-                            ) {
-                                CupertinoText(text = "书籍下载", fontSize = 17.sp, color = scheme.label)
-                            }
-                        }
+                    FolioSectionHeader(text = "书籍下载")
+                    Spacer(Modifier.height(LabelGap))
+                    FolioGroupCard {
+                        SuperArrow(
+                            title = "书籍下载",
+                            summary = "奇书网公开 TXT，下载到本机离线阅读",
+                            onClick = onOpenSources,
+                        )
                     }
                 }
             }
@@ -636,43 +503,30 @@ fun SettingsScreen(
             /* ---------------- 公告 ---------------- */
             item("notices") {
                 Reveal(index = 7) {
-                    CupertinoSection(style = SectionStyle.InsetGrouped, title = sectionTitle("公告")) {
-                        Item(key = "notice-center") {
-                            SectionLink(
-                                onClick = onOpenNotices,
-                                caption = {
-                                    CupertinoText(
-                                        text = when {
-                                            notices.loading -> "正在读取公告…"
-                                            notices.error.isNotBlank() -> notices.error
-                                            notices.notices.isEmpty() -> "暂时没有公告"
-                                            notices.unreadCount > 0 ->
-                                                "${notices.unreadCount} 条未读 · 共 ${notices.notices.size} 条"
+                    FolioSectionHeader(text = "公告")
+                    Spacer(Modifier.height(LabelGap))
+                    FolioGroupCard {
+                        SuperArrow(
+                            title = "公告中心",
+                            summary = when {
+                                notices.loading -> "正在读取公告…"
+                                notices.error.isNotBlank() -> notices.error
+                                notices.notices.isEmpty() -> "暂时没有公告"
+                                notices.unreadCount > 0 ->
+                                    "${notices.unreadCount} 条未读 · 共 ${notices.notices.size} 条"
 
-                                            else -> "全部已读 · 共 ${notices.notices.size} 条"
-                                        },
-                                        fontSize = 12.sp,
-                                    )
-                                },
-                            ) {
-                                CupertinoText(text = "公告中心", fontSize = 17.sp, color = scheme.label)
-                            }
-                        }
+                                else -> "全部已读 · 共 ${notices.notices.size} 条"
+                            },
+                            onClick = onOpenNotices,
+                        )
                         if (notices.unreadCount > 0) {
-                            Item(key = "notice-read-all") {
-                                SectionLink(
-                                    onClick = { vm.markAllNoticesRead() },
-                                    caption = {
-                                        CupertinoText(text = "把当前公告全部标为已读", fontSize = 12.sp)
-                                    },
-                                ) {
-                                    CupertinoText(
-                                        text = "全部已读",
-                                        fontSize = 17.sp,
-                                        color = scheme.accent,
-                                    )
-                                }
-                            }
+                            FolioCardDivider()
+                            SuperArrow(
+                                title = "全部已读",
+                                summary = "把当前公告全部标为已读",
+                                titleColor = BasicComponentDefaults.titleColor(color = scheme.primary),
+                                onClick = { vm.markAllNoticesRead() },
+                            )
                         }
                     }
                 }
@@ -680,118 +534,197 @@ fun SettingsScreen(
 
             /* ---------------- 作者 ---------------- */
             item("author") {
-                Reveal(index = 7) {
-                    CupertinoSection(style = SectionStyle.InsetGrouped, title = sectionTitle("作者")) {
-                        Item(key = "author-name") {
-                            ValueRow(title = "作者", value = "flulwh")
-                        }
-                        Item(key = "author-contributors") {
-                            ValueRow(title = "贡献者", value = "Folio contributors")
-                        }
-                        Item(key = "author-github") {
-                            SectionLink(
-                                onClick = { openInBrowser(context, "https://github.com/flulwh") },
-                                caption = {
-                                    CupertinoText(text = "github.com/flulwh", fontSize = 12.sp)
-                                },
-                            ) {
-                                CupertinoText(text = "GitHub 主页", fontSize = 17.sp, color = scheme.accent)
-                            }
-                        }
-                        Item(key = "author-repo") {
-                            SectionLink(
-                                onClick = { openInBrowser(context, "https://github.com/flulwh/folio") },
-                                caption = {
-                                    CupertinoText(text = "github.com/flulwh/folio", fontSize = 12.sp)
-                                },
-                            ) {
-                                CupertinoText(text = "项目仓库", fontSize = 17.sp, color = scheme.accent)
-                            }
-                        }
-                        Item(key = "author-license") {
-                            ValueRow(title = "开源许可", value = "MIT")
-                        }
+                Reveal(index = 8) {
+                    FolioSectionHeader(text = "作者")
+                    Spacer(Modifier.height(LabelGap))
+                    FolioGroupCard {
+                        ValueRow(title = "作者", value = "flulwh")
+                        FolioCardDivider()
+                        ValueRow(title = "贡献者", value = "Folio contributors")
+                        FolioCardDivider()
+                        SuperArrow(
+                            title = "GitHub 主页",
+                            summary = "github.com/flulwh",
+                            titleColor = BasicComponentDefaults.titleColor(color = scheme.primary),
+                            onClick = { openInBrowser(context, "https://github.com/flulwh") },
+                        )
+                        FolioCardDivider()
+                        SuperArrow(
+                            title = "项目仓库",
+                            summary = "github.com/flulwh/folio",
+                            titleColor = BasicComponentDefaults.titleColor(color = scheme.primary),
+                            onClick = { openInBrowser(context, "https://github.com/flulwh/folio") },
+                        )
+                        FolioCardDivider()
+                        ValueRow(title = "开源许可", value = "MIT")
                     }
+                    Spacer(Modifier.height(SectionGap))
                 }
             }
         }
     }
 }
 
-/* ---------------- Section 内的行 ---------------- */
+/* ---------------- 卡片内的自定义行 ---------------- */
 
-/** Section 里的普通整行：内容自己排，外层只提供卡片内边距。 */
-@OptIn(ExperimentalCupertinoApi::class)
+/** 只读的「标题 — 值」行：右侧一行灰字，不画箭头。 */
 @Composable
-private fun SectionScope.Item(key: String, content: @Composable () -> Unit) {
-    SectionItem(title = content)
+private fun ValueRow(title: String, value: String, valueColor: Color? = null) {
+    val scheme = MiuixTheme.colorScheme
+    BasicComponent(
+        title = title,
+        titleColor = BasicComponentDefaults.titleColor(color = scheme.onSurface),
+        rightActions = {
+            Text(
+                text = value,
+                style = MiuixTheme.textStyles.body2,
+                color = valueColor ?: scheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    )
 }
 
-private fun sectionTitle(text: String): @Composable () -> Unit = {
-    FolioSectionTitle(text)
-}
-
-@OptIn(ExperimentalCupertinoApi::class)
+/**
+ * 连接动作行：测试连接 / 取消或断开 + 「搜索桌面端」文字链，下面一行状态灯 + 详情。
+ *
+ * 一整行塞了三个动作，Miuix 的 SuperArrow / SuperSwitch 表达不了，所以自绘。
+ */
 @Composable
-private fun SectionScope.SwitchItem(
-    title: String,
-    summary: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+private fun ConnectionActions(
+    state: SettingsUiState,
+    onTest: () -> Unit,
+    onCancel: () -> Unit,
+    onDisconnect: () -> Unit,
+    onDiscover: () -> Unit,
 ) {
-    FolioSwitchItem(title, summary, checked, onCheckedChange)
+    val scheme = MiuixTheme.colorScheme
+    val testing = !state.searching
+    Column(Modifier.fillMaxWidth().padding(horizontal = RowInset, vertical = 14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = onTest,
+                enabled = testing,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                minWidth = 0.dp,
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = "测试连接",
+                    style = MiuixTheme.textStyles.button,
+                    color = if (testing) scheme.onPrimary else scheme.disabledOnPrimaryButton,
+                )
+            }
+            if (state.searching) {
+                TextButton(
+                    text = "取消",
+                    onClick = onCancel,
+                    minWidth = 0.dp,
+                    insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                )
+            } else if (state.connection != ConnectionState.UNKNOWN) {
+                TextButton(
+                    text = "断开",
+                    onClick = onDisconnect,
+                    minWidth = 0.dp,
+                    insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = if (state.searching) "搜索中…" else "搜索桌面端",
+                modifier = Modifier
+                    .clickable(enabled = !state.searching, onClick = onDiscover)
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                style = MiuixTheme.textStyles.body2,
+                color = if (state.searching) scheme.disabledOnSurface else scheme.primary,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val dotColor by animateColorAsState(
+                targetValue = if (state.connection.healthy) scheme.primary else scheme.onSurfaceVariantSummary,
+                animationSpec = tween(FolioMotion.Normal, easing = FolioMotion.Easing),
+                label = "connection-dot",
+            )
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = if (state.connection.healthy) {
+                    state.connectionDetail.ifBlank { state.connection.label }
+                } else {
+                    state.connection.label
+                },
+                modifier = Modifier.weight(1f),
+                style = MiuixTheme.textStyles.footnote1,
+                color = scheme.onSurfaceVariantSummary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
-@OptIn(ExperimentalCupertinoApi::class)
+/** 扫描到的桌面端：等宽地址 + 右侧「填入」。 */
 @Composable
-private fun SectionScope.SliderItem(
-    title: String,
-    valueLabel: String,
-    value: Float,
-    onValueChange: (Float) -> Unit,
-    minValue: Float,
-    maxValue: Float,
-) {
-    FolioSliderItem(title, valueLabel, value, onValueChange, minValue, maxValue)
-}
-
-/** 下拉用 Cupertino 分段控件代替：选项少，点一下就切。 */
-@Composable
-private fun SegmentedRow(
-    title: String,
-    options: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-) {
-    val scheme = CupertinoTheme.colorScheme
-    Column(Modifier.fillMaxWidth()) {
-        CupertinoText(text = title, fontSize = 17.sp, color = scheme.label)
-        Spacer(Modifier.height(8.dp))
-        FolioSegmentedControl(
-            options = options,
-            selectedIndex = selectedIndex,
-            onSelect = onSelect,
+private fun DiscoveredRow(url: String, onClick: () -> Unit) {
+    val scheme = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = RowInset, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = url,
+            modifier = Modifier.weight(1f),
+            style = MiuixTheme.textStyles.footnote1,
+            fontFamily = FontFamily.Monospace,
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = "填入",
+            style = MiuixTheme.textStyles.footnote1,
+            color = scheme.primary,
+            maxLines = 1,
         )
     }
 }
 
-/** 只读的「标题 — 值」行。 */
+/** 诊断信息展开后的两行等宽正文。 */
 @Composable
-private fun ValueRow(title: String, value: String, valueColor: Color? = null) {
-    val scheme = CupertinoTheme.colorScheme
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        CupertinoText(
-            text = title,
-            modifier = Modifier.weight(1f),
-            fontSize = 17.sp,
-            color = scheme.label,
+private fun DiagnosticsRow(state: SettingsUiState) {
+    val scheme = MiuixTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(horizontal = RowInset, vertical = 14.dp)) {
+        Text(
+            text = state.connectionDetail.ifBlank { "还没有连过桌面端" },
+            modifier = Modifier.fillMaxWidth(),
+            style = MiuixTheme.textStyles.footnote1,
+            fontFamily = FontFamily.Monospace,
+            color = scheme.onSurfaceVariantSummary,
         )
-        CupertinoText(
-            text = value,
-            fontSize = 17.sp,
-            color = valueColor ?: scheme.secondaryLabel,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "连接状态：${state.connection.label}",
+            modifier = Modifier.fillMaxWidth(),
+            style = MiuixTheme.textStyles.footnote1,
+            fontFamily = FontFamily.Monospace,
+            color = scheme.onSurfaceVariantSummary,
         )
     }
 }
@@ -804,7 +737,7 @@ private fun ValueRow(title: String, value: String, valueColor: Color? = null) {
 private fun ReadingPreview(state: SettingsUiState) {
     val preset = readingPalette(state.themePreset)
     val fontScale = state.fontSizeSp.coerceIn(12f, 20f)
-    val style = androidx.compose.ui.text.TextStyle(
+    val style = TextStyle(
         fontFamily = if (state.fontFamily == SettingsStore.FONT_SANS) {
             FontFamily.SansSerif
         } else {
@@ -823,7 +756,7 @@ private fun ReadingPreview(state: SettingsUiState) {
             .border(0.5.dp, preset.line, RoundedCornerShape(GroupRadius))
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        CupertinoText(
+        Text(
             text = "山色空蒙雨亦奇",
             style = style,
             color = preset.ink,
@@ -831,7 +764,7 @@ private fun ReadingPreview(state: SettingsUiState) {
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height((fontScale * state.paragraphSpacing).dp))
-        CupertinoText(
+        Text(
             text = "水光潋滟晴方好，淡妆浓抹总相宜。",
             style = style,
             color = preset.ink,
@@ -839,22 +772,16 @@ private fun ReadingPreview(state: SettingsUiState) {
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(10.dp))
-        CupertinoText(
+        Text(
             text = "${state.fontSizeSp.roundToInt()}sp · 行距 " +
                 String.format(Locale.US, "%.2f", state.lineHeight) + " · 段距 " +
                 String.format(Locale.US, "%.2f", state.paragraphSpacing),
-            fontSize = 11.sp,
+            style = MiuixTheme.textStyles.footnote2,
             fontFamily = FontFamily.Monospace,
             color = preset.soft,
             maxLines = 1,
         )
     }
-}
-
-/** 阅读底色：横排色块，选中的那格描朱砂边。 */
-@Composable
-private fun PaletteRow(selectedId: String, onSelect: (String) -> Unit) {
-    FolioPaletteSelector(selectedId, onSelect)
 }
 
 /** 「上次同步 3 分钟前」；从没同步过就直说。 */
@@ -890,12 +817,12 @@ private fun updateCaptionOf(state: UpdateUiState): String = when {
 /** 公告一行：标题 + 日期 + 正文；未读的标题加粗并带一个蓝点。 */
 @Composable
 internal fun NoticeRow(notice: Notice, read: Boolean, onClick: () -> Unit) {
-    val scheme = CupertinoTheme.colorScheme
+    val scheme = MiuixTheme.colorScheme
     Column(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 2.dp),
+            .padding(horizontal = RowInset, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (!read) {
@@ -903,42 +830,45 @@ internal fun NoticeRow(notice: Notice, read: Boolean, onClick: () -> Unit) {
                     Modifier
                         .size(6.dp)
                         .clip(CircleShape)
-                        .background(scheme.accent)
+                        .background(scheme.primary)
                 )
                 Spacer(Modifier.width(6.dp))
             }
-            CupertinoText(
+            Text(
                 text = notice.title,
                 modifier = Modifier.weight(1f),
-                fontSize = 17.sp,
+                style = MiuixTheme.textStyles.body1,
                 fontWeight = if (read) FontWeight.Normal else FontWeight.SemiBold,
-                color = scheme.label,
+                color = scheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (notice.date.isNotBlank()) {
                 Spacer(Modifier.width(8.dp))
-                CupertinoText(
+                Text(
                     text = notice.date,
-                    fontSize = 12.sp,
-                    color = scheme.secondaryLabel,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = scheme.onSurfaceVariantSummary,
                     maxLines = 1,
                 )
             }
         }
         if (notice.body.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
-            CupertinoText(
+            Text(
                 text = notice.body,
                 modifier = Modifier.fillMaxWidth(),
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = scheme.secondaryLabel,
+                style = MiuixTheme.textStyles.footnote1,
+                color = scheme.onSurfaceVariantSummary,
             )
         }
         if (!read) {
             Spacer(Modifier.height(4.dp))
-            CupertinoText(text = "点按标记已读", fontSize = 11.sp, color = scheme.accent)
+            Text(
+                text = "点按标记已读",
+                style = MiuixTheme.textStyles.footnote2,
+                color = scheme.primary,
+            )
         }
     }
 }

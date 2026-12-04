@@ -12,7 +12,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +35,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,7 +55,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.folio.reader.core.Book
@@ -67,16 +64,21 @@ import com.folio.reader.data.LocalComicPage
 import com.folio.reader.data.SettingsStore
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
-import io.github.alexzhirkevich.cupertino.CupertinoActivityIndicator
-import io.github.alexzhirkevich.cupertino.CupertinoButton
-import io.github.alexzhirkevich.cupertino.CupertinoButtonDefaults
-import io.github.alexzhirkevich.cupertino.CupertinoIcon
-import io.github.alexzhirkevich.cupertino.CupertinoText
-import io.github.alexzhirkevich.cupertino.icons.CupertinoIcons
-import io.github.alexzhirkevich.cupertino.icons.outlined.ChevronBackward
-import io.github.alexzhirkevich.cupertino.icons.outlined.ListBullet
-import io.github.alexzhirkevich.cupertino.theme.CupertinoTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.List
 import kotlinx.coroutines.flow.distinctUntilChanged
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.icons.useful.Back
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.G2RoundedCornerShape
 
 /**
  * 漫画阅读器（HyperOS 版）。
@@ -93,7 +95,8 @@ fun ComicReaderScreen(
     val vm = model.session
     val comic by vm.comic.collectAsStateWithLifecycle()
     val settings by vm.settingsState.collectAsStateWithLifecycle()
-    val scheme = CupertinoTheme.colorScheme
+    // 图片区是纯黑的：浮层只能用遮罩 + 白色前景，强调色取 HyperOS 主题蓝
+    val accent = MiuixTheme.colorScheme.primary
 
     val book = comic.book
     val vertical = comic.direction != SettingsStore.COMIC_HORIZONTAL
@@ -102,7 +105,15 @@ fun ComicReaderScreen(
     Box(Modifier.fillMaxSize().background(BrandInk)) {
         when {
             comic.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CupertinoActivityIndicator(size = 26.dp, color = Color.White)
+                CircularProgressIndicator(
+                    progress = null,
+                    size = 26.dp,
+                    strokeWidth = 2.5.dp,
+                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                        foregroundColor = Color.White,
+                        backgroundColor = Color.White.copy(alpha = 0.18f),
+                    ),
+                )
             }
 
             comic.error != null && !needConnect && comic.total == 0 -> Column(
@@ -110,24 +121,28 @@ fun ComicReaderScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                CupertinoText(
+                Text(
                     text = "打不开这一话",
-                    fontSize = 18.sp,
-                    color = Color.White.copy(alpha = 0.9f),
+                    style = MiuixTheme.textStyles.title4,
+                    color = Color.White.copy(alpha = 0.92f),
                 )
                 Spacer(Modifier.height(8.dp))
-                CupertinoText(
+                Text(
                     text = comic.error.orEmpty(),
-                    fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.6f),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = Color.White.copy(alpha = 0.60f),
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(16.dp))
-                CupertinoButton(
+                Button(
                     onClick = { vm.reloadComic() },
-                    colors = CupertinoButtonDefaults.filledButtonColors(),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
                 ) {
-                    CupertinoText(text = "重试", fontSize = 14.sp)
+                    Text(
+                        text = "重试",
+                        style = MiuixTheme.textStyles.button,
+                        color = MiuixTheme.colorScheme.onPrimary,
+                    )
                 }
             }
 
@@ -150,7 +165,7 @@ fun ComicReaderScreen(
             }
         }
 
-        // 顶栏
+        // 顶栏：压暗圆角浮层（和小说阅读器同一套 HUD 形态）
         AnimatedVisibility(
             visible = comic.controls,
             enter = fadeIn(tween(FolioMotion.Instant)) +
@@ -159,89 +174,82 @@ fun ComicReaderScreen(
                 slideOutVertically(tween(FolioMotion.Normal, easing = FolioMotion.Easing)) { -it / 12 },
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Surface(
+                modifier = Modifier
+                    .widthIn(max = ReaderColumn)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = ReaderHudHorizontalInset)
+                    .padding(top = 6.dp),
+                shape = G2RoundedCornerShape(HudRadius),
+                color = ScrimBar,
+                shadowElevation = HudElevation,
             ) {
-                Box(
-                    Modifier
-                        .widthIn(max = ReaderColumn)
-                        .fillMaxWidth()
-                        .background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(ScrimTop, Color.Transparent),
-                            ),
-                        ),
+                Row(
+                    Modifier.fillMaxWidth().height(ReaderHudHeight),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .statusBarsPadding()
-                            .padding(
-                                start = ReaderHudHorizontalInset,
-                                end = ReaderHudHorizontalInset,
-                                bottom = ReaderHudBottomInset,
-                            )
-                            .fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        DarkIconButton(CupertinoIcons.Outlined.ChevronBackward, "返回", onBack)
-                        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                            CupertinoText(
-                                text = book?.title.orEmpty(),
-                                fontSize = 14.sp,
-                                color = Color.White.copy(alpha = 0.92f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            CupertinoText(
-                                text = "第 ${if (comic.chapterNo > 0) comic.chapterNo else comic.chapterIndex + 1} 话 · " +
-                                    "第 ${comic.page + 1}/${comic.total} 页",
-                                fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.52f),
-                                maxLines = 1,
-                            )
-                        }
-                        DarkIconButton(CupertinoIcons.Outlined.ListBullet, "选择话", { vm.toggleComicToc() })
+                    DarkIconButton(MiuixIcons.Useful.Back, "返回", onBack)
+                    Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                        Text(
+                            text = book?.title.orEmpty(),
+                            style = MiuixTheme.textStyles.body2,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "第 ${if (comic.chapterNo > 0) comic.chapterNo else comic.chapterIndex + 1} 话 · " +
+                                "第 ${comic.page + 1}/${comic.total} 页",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = Color.White.copy(alpha = 0.58f),
+                            maxLines = 1,
+                        )
                     }
+                    DarkIconButton(Icons.AutoMirrored.Outlined.List, "选择话", { vm.toggleComicToc() })
                 }
             }
         }
 
         // 翻话失败提示
         if (comic.error != null && comic.total > 0 && !needConnect) {
-            Row(
+            Surface(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .widthIn(max = ReaderColumn)
                     .navigationBarsPadding()
                     .padding(bottom = if (comic.controls) ComicControlsBottomInset else ComicErrorBottomInset)
                     .padding(horizontal = ReaderHudHorizontalInset)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(HudRadius))
-                    .background(ScrimBar)
-                    .padding(start = PageMargin, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxWidth(),
+                shape = G2RoundedCornerShape(HudRadius),
+                color = ScrimBar,
+                shadowElevation = HudElevation,
             ) {
-                CupertinoText(
-                    text = comic.error.orEmpty(),
-                    fontSize = 12.sp,
-                    color = Color.White.copy(alpha = 0.8f),
-                    modifier = Modifier.weight(1f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Box(
-                    Modifier
-                        .heightIn(min = MinTouchTarget)
-                        .clickable { vm.reloadComic() }
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.padding(start = RowInset, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CupertinoText(
-                        text = "重试",
-                        fontSize = 12.sp,
-                        color = scheme.accent,
+                    Text(
+                        text = comic.error.orEmpty(),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = BrandNegative,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    IconButton(
+                        onClick = { vm.reloadComic() },
+                        minWidth = MinTouchTarget,
+                        minHeight = MinTouchTarget,
+                        cornerRadius = HudRadius,
+                    ) {
+                        Text(
+                            text = "重试",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = accent,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -255,61 +263,76 @@ fun ComicReaderScreen(
                 slideOutVertically(tween(FolioMotion.Normal, easing = FolioMotion.Easing)) { it / 12 },
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            Column(
+            Surface(
                 modifier = Modifier
                     .widthIn(max = ReaderColumn)
                     .navigationBarsPadding()
-                    .fillMaxWidth()
-                    .background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(Color.Transparent, ScrimBottom)
-                        )
-                    )
                     .padding(horizontal = ReaderHudHorizontalInset)
-                    .padding(top = SectionGap, bottom = 4.dp),
+                    .padding(bottom = ReaderHudBottomInset)
+                    .fillMaxWidth(),
+                shape = G2RoundedCornerShape(HudRadius),
+                color = ScrimBar,
+                shadowElevation = HudElevation,
             ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(Color.White.copy(alpha = 0.18f)),
-                ) {
+                Column(Modifier.padding(horizontal = 14.dp).padding(top = 10.dp, bottom = 2.dp)) {
+                    // 本话进度：3dp 胶囊，底槽 18% 白
                     Box(
                         Modifier
-                            .fillMaxWidth(comic.chapterProgress.coerceIn(0f, 1f))
-                            .height(2.dp)
-                            .background(scheme.accent)
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    DarkTextAction("上一话", comic.hasPrevChapter) { vm.prevComicChapter() }
-                    Spacer(Modifier.weight(1f))
-                    CupertinoText(
-                        text = "${comic.page + 1} / ${comic.total}",
-                        fontSize = 12.sp,
-                        color = Color.White.copy(alpha = 0.86f),
-                    )
-                    Spacer(Modifier.weight(1f))
-                    DarkTextAction("下一话", comic.hasNextChapter) { vm.nextComicChapter() }
-                }
-                Box(Modifier.fillMaxWidth().height(0.6.dp).background(Color.White.copy(alpha = 0.12f)))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = MinTouchTarget)
-                        .clickable { vm.toggleComicToc() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CupertinoText(text = "目录", modifier = Modifier.weight(1f), fontSize = 13.sp, color = Color.White.copy(alpha = 0.9f))
-                        CupertinoText(
-                            text = "${comic.toc.size} 话 →",
-                            fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.52f),
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.18f)),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(comic.chapterProgress.coerceIn(0f, 1f))
+                                .height(3.dp)
+                                .clip(CircleShape)
+                                .background(accent),
                         )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        DarkTextAction("上一话", comic.hasPrevChapter) { vm.prevComicChapter() }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "${comic.page + 1} / ${comic.total}",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = Color.White.copy(alpha = 0.86f),
+                        )
+                        Spacer(Modifier.weight(1f))
+                        DarkTextAction("下一话", comic.hasNextChapter) { vm.nextComicChapter() }
+                    }
+                    Box(Modifier.fillMaxWidth().height(0.6.dp).background(Color.White.copy(alpha = 0.12f)))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = MinTouchTarget)
+                            .clickable { vm.toggleComicToc() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "目录",
+                                modifier = Modifier.weight(1f),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = Color.White.copy(alpha = 0.90f),
+                            )
+                            Text(
+                                text = "${comic.toc.size} 话",
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = Color.White.copy(alpha = 0.52f),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.List,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = Color.White.copy(alpha = 0.52f),
+                            )
+                        }
                     }
                 }
             }
@@ -329,35 +352,42 @@ fun ComicReaderScreen(
     }
 
     if (needConnect) {
-        val scheme2 = CupertinoTheme.colorScheme
         FolioSheet(onDismiss = onBack) {
             Column(Modifier.padding(horizontal = PageMargin)) {
                 Spacer(Modifier.height(4.dp))
-                CupertinoText(text = "需要连接桌面端", fontSize = 19.sp, color = scheme2.label)
+                Text(
+                    text = "需要连接桌面端",
+                    style = MiuixTheme.textStyles.title4,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
                 Spacer(Modifier.height(8.dp))
-                CupertinoText(
+                Text(
                     text = CLOUD_NEED_CONNECT + "。",
-                    fontSize = 13.sp,
-                    color = scheme2.secondaryLabel,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CupertinoButton(
-                        onClick = onBack,
-                        modifier = Modifier.weight(1f),
-                        colors = CupertinoButtonDefaults.grayButtonColors(),
-                    ) {
-                        CupertinoText(text = "返回", fontSize = 14.sp)
+                    Button(onClick = onBack, modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "返回",
+                            style = MiuixTheme.textStyles.button,
+                            color = MiuixTheme.colorScheme.onSecondaryVariant,
+                        )
                     }
-                    CupertinoButton(
+                    Button(
                         onClick = {
                             onBack()
                             onOpenSettings()
                         },
                         modifier = Modifier.weight(1f),
-                        colors = CupertinoButtonDefaults.filledButtonColors(),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
                     ) {
-                        CupertinoText(text = "去连接", fontSize = 14.sp)
+                        Text(
+                            text = "去连接",
+                            style = MiuixTheme.textStyles.button,
+                            color = MiuixTheme.colorScheme.onPrimary,
+                        )
                     }
                 }
             }
@@ -372,7 +402,7 @@ private fun ComicTocSheet(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val scheme = CupertinoTheme.colorScheme
+    val scheme = MiuixTheme.colorScheme
     val listState = rememberLazyListState()
     LaunchedEffect(currentIndex) {
         if (currentIndex in chapters.indices) listState.scrollToItem(currentIndex)
@@ -394,31 +424,35 @@ private fun ComicTocSheet(
                         .fillMaxWidth()
                         .heightIn(min = MinTouchTarget)
                         .padding(horizontal = PageMargin, vertical = 2.dp)
-                        .clip(RoundedCornerShape(GroupRadius))
+                        .clip(G2RoundedCornerShape(GroupRadius))
                         .background(
-                            if (selected) scheme.accent.copy(alpha = 0.12f)
-                            else scheme.secondarySystemGroupedBackground
+                            if (selected) scheme.tertiaryContainer
+                            else Color.Transparent
                         )
                         .clickable { onSelect(index) }
                         .padding(horizontal = RowInset, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CupertinoText(
+                    Text(
                         text = (index + 1).toString().padStart(3, '0'),
-                        fontSize = 11.sp,
-                        color = if (selected) scheme.accent else scheme.secondaryLabel,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = if (selected) scheme.primary else scheme.onSurfaceVariantSummary,
                     )
                     Spacer(Modifier.width(12.dp))
-                    CupertinoText(
+                    Text(
                         text = chapter.title.ifBlank { "第 ${chapter.index} 话" },
                         modifier = Modifier.weight(1f),
-                        fontSize = 15.sp,
-                        color = if (selected) scheme.accent else scheme.label,
+                        style = MiuixTheme.textStyles.body1,
+                        color = if (selected) scheme.primary else scheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (selected) {
-                        CupertinoText(text = "读到这里", fontSize = 11.sp, color = scheme.accent)
+                        Text(
+                            text = "读到这里",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = scheme.primary,
+                        )
                     }
                 }
             }
@@ -426,46 +460,41 @@ private fun ComicTocSheet(
     }
 }
 
+/** 浮层上的圆形图标动作：Miuix [IconButton] 自带按住态反馈。 */
 @Composable
 private fun DarkIconButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
     onClick: () -> Unit,
 ) {
-    Box(
-        Modifier
-            .size(MinTouchTarget)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    IconButton(
+        onClick = onClick,
+        minWidth = MinTouchTarget,
+        minHeight = ReaderHudHeight,
+        cornerRadius = HudRadius,
     ) {
-        CupertinoIcon(
+        Icon(
             imageVector = icon,
             contentDescription = description,
             modifier = Modifier.size(20.dp),
-            tint = Color.White.copy(alpha = 0.9f),
+            tint = Color.White,
         )
     }
 }
 
 @Composable
 private fun DarkTextAction(text: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .heightIn(min = MinTouchTarget)
-            .clickable(
-                enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(horizontal = 8.dp),
-        contentAlignment = Alignment.Center,
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        minWidth = MinTouchTarget,
+        minHeight = MinTouchTarget,
+        cornerRadius = HudRadius,
     ) {
-        CupertinoText(
+        Text(
             text = text,
-            fontSize = 12.sp,
-            color = if (enabled) Color.White.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.3f),
+            style = MiuixTheme.textStyles.footnote1,
+            color = if (enabled) Color.White.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.30f),
             maxLines = 1,
         )
     }
@@ -590,39 +619,49 @@ private fun ComicPageBox(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(HudRadius))
+                    .clip(G2RoundedCornerShape(HudRadius))
                     .background(Color.White.copy(alpha = 0.05f))
                     .padding(20.dp),
             ) {
-                CupertinoText(
+                Text(
                     text = error.orEmpty(),
-                    fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.8f),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = Color.White.copy(alpha = 0.80f),
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(10.dp))
-                CupertinoText(
-                    text = "重试",
-                    fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier
-                        .heightIn(min = MinTouchTarget)
-                        .clip(RoundedCornerShape(GroupRadius))
-                        .background(Color.White.copy(alpha = 0.10f))
-                        .clickable {
-                            error = null
-                            reload += 1
-                        }
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                )
+                IconButton(
+                    onClick = {
+                        error = null
+                        reload += 1
+                    },
+                    minWidth = MinTouchTarget,
+                    minHeight = MinTouchTarget,
+                    cornerRadius = GroupRadius,
+                    backgroundColor = Color.White.copy(alpha = 0.10f),
+                ) {
+                    Text(
+                        text = "重试",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = Color.White.copy(alpha = 0.88f),
+                    )
+                }
             }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CupertinoActivityIndicator(size = 28.dp, color = Color.White)
+                CircularProgressIndicator(
+                    progress = null,
+                    size = 28.dp,
+                    strokeWidth = 2.5.dp,
+                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                        foregroundColor = Color.White,
+                        backgroundColor = Color.White.copy(alpha = 0.15f),
+                    ),
+                )
                 Spacer(Modifier.height(8.dp))
-                CupertinoText(
+                Text(
                     text = "第 ${page + 1}/$total 页",
-                    fontSize = 11.sp,
+                    style = MiuixTheme.textStyles.footnote2,
                     color = Color.White.copy(alpha = 0.45f),
                 )
             }

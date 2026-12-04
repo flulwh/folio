@@ -31,7 +31,7 @@ import com.folio.reader.ui.model.ShelfModel
 import com.folio.reader.ui.model.SyncModel
 import com.folio.reader.ui.session.SessionStore
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -170,7 +170,7 @@ private object RootRoute : Screen {
 private fun FolioTabBar(selected: Int, onSelect: (Int) -> Unit) {
     val items = remember {
         listOf(
-            NavigationItem(label = "书架", icon = Icons.Outlined.MenuBook),
+            NavigationItem(label = "书架", icon = Icons.AutoMirrored.Outlined.MenuBook),
             NavigationItem(label = "同步", icon = MiuixIcons.Useful.Refresh),
             NavigationItem(label = "设置", icon = MiuixIcons.Useful.Settings),
         )

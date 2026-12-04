@@ -9,11 +9,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,7 +47,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -73,37 +68,48 @@ import com.folio.reader.ui.reader.ReaderPager
 import com.folio.reader.ui.reader.ReaderStyleSheet
 import com.folio.reader.ui.reader.SearchSheet
 import com.folio.reader.ui.reader.TocSheet
-import io.github.alexzhirkevich.cupertino.CupertinoActivityIndicator
-import io.github.alexzhirkevich.cupertino.CupertinoButton
-import io.github.alexzhirkevich.cupertino.CupertinoButtonDefaults
-import io.github.alexzhirkevich.cupertino.CupertinoIcon
-import io.github.alexzhirkevich.cupertino.CupertinoSlider
-import io.github.alexzhirkevich.cupertino.CupertinoText
-import io.github.alexzhirkevich.cupertino.icons.CupertinoIcons
-import io.github.alexzhirkevich.cupertino.icons.filled.Bookmark
-import io.github.alexzhirkevich.cupertino.icons.filled.Pause
-import io.github.alexzhirkevich.cupertino.icons.filled.Play
-import io.github.alexzhirkevich.cupertino.icons.outlined.Book
-import io.github.alexzhirkevich.cupertino.icons.outlined.ChevronBackward
-import io.github.alexzhirkevich.cupertino.icons.outlined.MagnifyingGlass
-import io.github.alexzhirkevich.cupertino.icons.outlined.SliderHorizontal3
-import io.github.alexzhirkevich.cupertino.theme.CupertinoTheme
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Tune
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
-
-/** 章节号 / 页码这类小字标签。 */
-private val KickerStyle = TextStyle(fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium)
-/** 章标题。 */
-private val HeadingStyle = TextStyle(fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
-private val BodySmallStyle = TextStyle(fontSize = 13.sp, lineHeight = 19.sp)
-private val TitleSmallStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium)
-private val TitleMediumStyle = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.SliderDefaults
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.icons.useful.Back
+import top.yukonga.miuix.kmp.icon.icons.useful.Pause
+import top.yukonga.miuix.kmp.icon.icons.useful.Play
+import top.yukonga.miuix.kmp.icon.icons.useful.Search
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.G2RoundedCornerShape
 
 /**
- * 小说阅读器（Cupertino）。
+ * 正文排版样式。
+ *
+ * 阅读器的正文不跟 HyperOS 字阶走：字号 / 行距 / 字距全部由用户在排版面板里调，
+ * 这里只是「量页」用的度量基准与章节标题的字重，换皮肤时一个字都不能动。
+ */
+private val KickerStyle = TextStyle(fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium)
+private val HeadingStyle = TextStyle(fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
+
+/**
+ * 小说阅读器（HyperOS / Miuix 皮肤）。
  *
  * - **双阅读模式**：上下滚动（LazyColumn）/ 左右翻页（[ReaderPager]，按章分页）；
- * - **沉浸 HUD**：点正文中央显隐，顶栏与底栏都是浮动圆角卡片，不挤压正文；
+ * - **沉浸 HUD**：点正文中央显隐，顶栏与底栏都是**压暗的半透明圆角浮层**
+ *   （ScrimBar + 白色前景），浮在正文之上、不挤压排版；正文纸色仍然由用户选的底色决定；
  * - **一套手势**：点按左右 30% 翻页、中间切换 HUD，音量键同一个入口；翻页模式带触感反馈；
  * - **零缓存**：云端书正文只进内存，断网翻章提示「连接已断开 · 重试」。
  */
@@ -126,7 +132,8 @@ fun ReaderScreen(
     val book = reader.book
     val density = LocalDensity.current
     val view = LocalView.current
-    val palette = CupertinoTheme.colorScheme
+    // 正文纸色：只用来铺底与画正文，HUD 不吃它（HUD 一律是压暗遮罩 + 白字）
+    val palette = readingPalette(settings.themePreset)
 
     val fontSize = settings.fontSizeSp.sp
     val lineHeight = (settings.fontSizeSp * settings.lineHeight).sp
@@ -246,9 +253,17 @@ fun ReaderScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    // 进度条：拖动时先改本地值，CupertinoSlider 松手回调里再真正 seek
+    // 进度条：拖动时先改本地值，松手后再真正 seek。
+    // Miuix 0.5.2 的 Slider 只有 onProgressChange、没有 onValueChangeFinished，
+    // 所以用「值停住 280ms」当作松手：拖的时候不 seek，停下来才落盘。
     LaunchedEffect(reader.percent, scrubbing) {
         if (!scrubbing) sliderValue = reader.percent.toFloat() / 100f
+    }
+    LaunchedEffect(sliderValue, scrubbing) {
+        if (!scrubbing) return@LaunchedEffect
+        delay(280)
+        vm.seekToPercent((sliderValue * 100f).toDouble())
+        scrubbing = false
     }
 
     val needConnect = reader.error == CLOUD_NEED_CONNECT
@@ -271,7 +286,7 @@ fun ReaderScreen(
         else -> ReaderBottomInset + navigationBottom
     }
 
-    Box(Modifier.fillMaxSize().background(palette.systemBackground)) {
+    Box(Modifier.fillMaxSize().background(palette.bg)) {
         when {
             reader.loading -> LoadingState()
 
@@ -356,7 +371,7 @@ fun ReaderScreen(
             }
         }
 
-        // ---------------- 顶栏（渐变遮罩，不占正文高度） ----------------
+        // ---------------- 顶栏（压暗浮层，不占正文高度） ----------------
         AnimatedVisibility(
             visible = reader.controls,
             enter = fadeIn(tween(FolioMotion.Instant)) +
@@ -365,48 +380,70 @@ fun ReaderScreen(
                 slideOutVertically(tween(FolioMotion.Normal, easing = FolioMotion.Easing)) { -it / 12 },
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
-            Row(
-                Modifier
+            Surface(
+                modifier = Modifier
                     .widthIn(max = ReaderColumn)
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(horizontal = ReaderHudHorizontalInset)
-                    .padding(top = 4.dp)
-                    .shadow(HudElevation, RoundedCornerShape(HudRadius))
-                    .clip(RoundedCornerShape(HudRadius))
-                    .background(palette.secondarySystemGroupedBackground.copy(alpha = 0.96f))
-                    .border(0.5.dp, palette.separator, RoundedCornerShape(HudRadius))
-                    .height(ReaderHudHeight)
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(top = 6.dp),
+                shape = G2RoundedCornerShape(HudRadius),
+                color = ScrimBar,
+                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.10f)),
+                shadowElevation = HudElevation,
             ) {
-                RoundIcon(CupertinoIcons.Outlined.ChevronBackward, "返回", palette.label, onBack)
-                Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                    CupertinoText(
-                        text = reader.chapterTitle.ifBlank { book?.title.orEmpty() },
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = palette.label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (reader.chapterTitle.isNotBlank()) {
-                        CupertinoText(
-                            text = book?.title.orEmpty(),
-                            fontSize = 11.sp,
-                            color = palette.secondaryLabel,
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(ReaderHudHeight),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = onBack,
+                        minWidth = MinTouchTarget,
+                        minHeight = ReaderHudHeight,
+                        cornerRadius = HudRadius,
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Useful.Back,
+                            contentDescription = "返回",
+                            modifier = Modifier.size(22.dp),
+                            tint = Color.White,
+                        )
+                    }
+                    Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                        Text(
+                            text = reader.chapterTitle.ifBlank { book?.title.orEmpty() },
+                            style = MiuixTheme.textStyles.body2,
+                            color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (reader.chapterTitle.isNotBlank()) {
+                            Text(
+                                text = book?.title.orEmpty(),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = Color.White.copy(alpha = 0.58f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    val bookmarked = reader.paraIndex in bookmarkedParas
+                    IconButton(
+                        onClick = { vm.toggleBookmark() },
+                        minWidth = MinTouchTarget,
+                        minHeight = ReaderHudHeight,
+                        cornerRadius = HudRadius,
+                    ) {
+                        Icon(
+                            imageVector = if (bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                            contentDescription = if (bookmarked) "取消书签" else "加书签",
+                            modifier = Modifier.size(20.dp),
+                            tint = if (bookmarked) MiuixTheme.colorScheme.primary else Color.White,
+                        )
                     }
                 }
-                val bookmarked = reader.paraIndex in bookmarkedParas
-                RoundIcon(
-                    icon = if (bookmarked) CupertinoIcons.Filled.Bookmark else CupertinoIcons.Outlined.Book,
-                    contentDescription = if (bookmarked) "取消书签" else "加书签",
-                    tint = if (bookmarked) palette.accent else palette.label,
-                    onClick = { vm.toggleBookmark() },
-                )
             }
         }
 
@@ -419,27 +456,31 @@ fun ReaderScreen(
                 slideOutVertically(tween(FolioMotion.Normal, easing = FolioMotion.Easing)) { it / 2 },
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            Row(
+            Surface(
                 modifier = Modifier
                     .widthIn(max = ReaderColumn)
                     .navigationBarsPadding()
                     .padding(bottom = if (reader.controls) ReaderErrorWithControlsOffset else PageMargin)
                     .padding(horizontal = ReaderHudHorizontalInset)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(HudRadius))
-                    .background(palette.secondarySystemGroupedBackground)
-                    .padding(start = RowInset, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxWidth(),
+                shape = G2RoundedCornerShape(HudRadius),
+                color = ScrimBar,
+                shadowElevation = HudElevation,
             ) {
-                CupertinoText(
-                    text = reader.error.orEmpty(),
-                    style = BodySmallStyle,
-                    color = palette.secondaryLabel,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                FolioTextAction(text = "重试", onClick = vm::retryChapter)
+                Row(
+                    modifier = Modifier.padding(start = RowInset, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = reader.error.orEmpty(),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = BrandNegative,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    HudTextAction(text = "重试", onClick = vm::retryChapter)
+                }
             }
         }
 
@@ -452,106 +493,87 @@ fun ReaderScreen(
                 slideOutVertically(tween(FolioMotion.Normal, easing = FolioMotion.Easing)) { it / 12 },
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            Column(
+            Surface(
                 modifier = Modifier
                     .widthIn(max = ReaderColumn)
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = ReaderHudHorizontalInset)
-                    .padding(bottom = ReaderHudBottomInset)
-                    .shadow(HudElevation, RoundedCornerShape(HudRadius))
-                    .clip(RoundedCornerShape(HudRadius))
-                    .background(palette.secondarySystemGroupedBackground.copy(alpha = 0.97f))
-                    .border(0.5.dp, palette.separator, RoundedCornerShape(HudRadius))
-                    .padding(horizontal = 14.dp)
-                    .padding(top = 10.dp, bottom = 4.dp),
+                    .padding(bottom = ReaderHudBottomInset),
+                shape = G2RoundedCornerShape(HudRadius),
+                color = ScrimBar,
+                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.10f)),
+                shadowElevation = HudElevation,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Chevron("‹", reader.hasPrevChapter) { vm.prevChapter() }
-                    CupertinoText(
-                        text = percentLabel,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = palette.accent,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    CupertinoText(
-                        text = chapterLabel,
-                        fontSize = 11.sp,
-                        color = palette.secondaryLabel,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    CupertinoText(
-                        text = remainingLabel,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = palette.secondaryLabel,
-                        maxLines = 1,
-                    )
-                    Chevron("›", reader.hasNextChapter) { vm.nextChapter() }
-                }
-                CupertinoSlider(
-                    value = shownPercent.coerceIn(0f, 100f) / 100f,
-                    onValueChange = {
-                        scrubbing = true
-                        sliderValue = it
-                    },
-                    onValueChangeFinished = {
-                        scrubbing = false
-                        vm.seekToPercent((sliderValue * 100f).toDouble())
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                )
-                Row(
-                    Modifier.fillMaxWidth().height(ReaderActionHeight),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ActionCell("目录", reader.showToc, Modifier.weight(1f), onClick = { vm.toggleToc() }) {
-                        CupertinoIcon(
-                            imageVector = CupertinoIcons.Outlined.Book,
-                            contentDescription = null,
-                            modifier = Modifier.size(19.dp),
+                Column(Modifier.padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        HudChevron("‹", reader.hasPrevChapter) { vm.prevChapter() }
+                        Text(
+                            text = percentLabel,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = palette.accent,
+                            maxLines = 1,
                         )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = chapterLabel,
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = Color.White.copy(alpha = 0.60f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = remainingLabel,
+                            style = MiuixTheme.textStyles.footnote2,
+                            fontFamily = FontFamily.Monospace,
+                            color = Color.White.copy(alpha = 0.45f),
+                            maxLines = 1,
+                        )
+                        HudChevron("›", reader.hasNextChapter) { vm.nextChapter() }
                     }
-                    ActionCell("痕迹", reader.showMarks, Modifier.weight(1f), onClick = { vm.toggleMarks() }) {
-                        CupertinoIcon(
-                            imageVector = if (reader.paraIndex in bookmarkedParas) {
-                                CupertinoIcons.Filled.Bookmark
+                    Slider(
+                        progress = shownPercent.coerceIn(0f, 100f) / 100f,
+                        onProgressChange = {
+                            scrubbing = true
+                            sliderValue = it
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                        colors = SliderDefaults.sliderColors(
+                            foregroundColor = palette.accent,
+                            backgroundColor = Color.White.copy(alpha = 0.20f),
+                        ),
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().height(ReaderActionHeight),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ActionCell("目录", reader.showToc, Modifier.weight(1f), icon = Icons.AutoMirrored.Outlined.List) {
+                            vm.toggleToc()
+                        }
+                        ActionCell(
+                            label = "痕迹",
+                            active = reader.showMarks,
+                            modifier = Modifier.weight(1f),
+                            icon = if (reader.paraIndex in bookmarkedParas) {
+                                Icons.Filled.Bookmark
                             } else {
-                                CupertinoIcons.Outlined.Book
+                                Icons.Outlined.BookmarkBorder
                             },
-                            contentDescription = null,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
-                    ActionCell("搜索", reader.search.open, Modifier.weight(1f), onClick = { vm.toggleSearch() }) {
-                        CupertinoIcon(
-                            imageVector = CupertinoIcons.Outlined.MagnifyingGlass,
-                            contentDescription = null,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
-                    ActionCell("排版", reader.showStyle, Modifier.weight(1f), onClick = { vm.toggleStyle() }) {
-                        CupertinoIcon(
-                            imageVector = CupertinoIcons.Outlined.SliderHorizontal3,
-                            contentDescription = null,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
-                    ActionCell("自动", reader.autoScroll, Modifier.weight(1f), onClick = { vm.toggleAutoScroll() }) {
-                        CupertinoIcon(
-                            imageVector = if (reader.autoScroll) {
-                                CupertinoIcons.Filled.Pause
-                            } else {
-                                CupertinoIcons.Filled.Play
-                            },
-                            contentDescription = null,
-                            modifier = Modifier.size(19.dp),
-                        )
+                        ) { vm.toggleMarks() }
+                        ActionCell("搜索", reader.search.open, Modifier.weight(1f), icon = MiuixIcons.Useful.Search) {
+                            vm.toggleSearch()
+                        }
+                        ActionCell("排版", reader.showStyle, Modifier.weight(1f), icon = Icons.Outlined.Tune) {
+                            vm.toggleStyle()
+                        }
+                        ActionCell(
+                            label = "自动",
+                            active = reader.autoScroll,
+                            modifier = Modifier.weight(1f),
+                            icon = if (reader.autoScroll) MiuixIcons.Useful.Pause else MiuixIcons.Useful.Play,
+                        ) { vm.toggleAutoScroll() }
                     }
                 }
             }
@@ -569,22 +591,25 @@ fun ReaderScreen(
             val speed = SettingsStore.AUTO_SCROLL_SPEEDS[
                 settings.autoScrollSpeed.coerceIn(0, SettingsStore.AUTO_SCROLL_SPEEDS.lastIndex)
             ]
-            Row(
+            Surface(
                 modifier = Modifier
                     .navigationBarsPadding()
-                    .padding(end = 16.dp, bottom = 20.dp)
-                    .clip(RoundedCornerShape(HudRadius))
-                    .background(palette.secondarySystemGroupedBackground.copy(alpha = 0.92f))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(end = 16.dp, bottom = 20.dp),
+                shape = G2RoundedCornerShape(HudRadius),
+                color = ScrimBar,
             ) {
-                CupertinoText(
-                    text = "自动 $speed",
-                    style = KickerStyle,
-                    color = palette.label,
-                )
-                Spacer(Modifier.width(6.dp))
-                Box(Modifier.size(5.dp).background(palette.accent))
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "自动 $speed",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = Color.White,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Box(Modifier.size(5.dp).clip(CircleShape).background(palette.accent))
+                }
             }
         }
     }
@@ -646,36 +671,39 @@ fun ReaderScreen(
         FolioSheet(onDismiss = onBack) {
             Column(Modifier.padding(horizontal = PageMargin)) {
                 Spacer(Modifier.height(4.dp))
-                CupertinoText(
+                Text(
                     text = "需要连接桌面端",
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = palette.label,
+                    style = MiuixTheme.textStyles.title4,
+                    color = MiuixTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(8.dp))
-                CupertinoText(
+                Text(
                     text = "云端书需要连接桌面端才能阅读。",
-                    fontSize = 13.sp,
-                    color = palette.secondaryLabel,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CupertinoButton(
-                        onClick = onBack,
-                        modifier = Modifier.weight(1f),
-                        colors = CupertinoButtonDefaults.grayButtonColors(),
-                    ) {
-                        CupertinoText(text = "返回", fontSize = 14.sp)
+                    Button(onClick = onBack, modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "返回",
+                            style = MiuixTheme.textStyles.button,
+                            color = MiuixTheme.colorScheme.onSecondaryVariant,
+                        )
                     }
-                    CupertinoButton(
+                    Button(
                         onClick = {
                             onBack()
                             onOpenSettings()
                         },
                         modifier = Modifier.weight(1f),
-                        colors = CupertinoButtonDefaults.filledButtonColors(),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
                     ) {
-                        CupertinoText(text = "去连接", fontSize = 14.sp)
+                        Text(
+                            text = "去连接",
+                            style = MiuixTheme.textStyles.button,
+                            color = MiuixTheme.colorScheme.onPrimary,
+                        )
                     }
                 }
             }
@@ -683,57 +711,59 @@ fun ReaderScreen(
     }
 }
 
-/** 顶栏的圆形图标按钮。 */
-@Composable
-private fun RoundIcon(
-    icon: ImageVector,
-    contentDescription: String?,
-    tint: Color,
-    onClick: () -> Unit,
-) {
-    val source = remember { MutableInteractionSource() }
-    Box(
-        Modifier
-            .pressScale(source, pressedScale = 0.9f)
-            .size(MinTouchTarget)
-            .clip(CircleShape)
-            .clickable(interactionSource = source, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        CupertinoIcon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(19.dp),
-            tint = tint,
-        )
-    }
-}
-
-/** 底栏一个「图标 + 小字」的动作位。 */
+/**
+ * 底栏一个「图标 + 小字」的动作位。
+ *
+ * 用 Miuix 的 [IconButton] 包一层：按下有 HyperOS 的按压反馈（缩小 + 变暗），
+ * 不再自己叠 clickable。选中态用主题蓝，未选中是压暗浮层上的白字。
+ */
 @Composable
 private fun ActionCell(
     label: String,
     active: Boolean,
     modifier: Modifier = Modifier,
+    icon: ImageVector,
     onClick: () -> Unit,
-    icon: @Composable () -> Unit,
 ) {
-    val scheme = CupertinoTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
-    Column(
-        modifier
-            .pressScale(source, pressedScale = 0.94f)
-            .clip(RoundedCornerShape(GroupRadius))
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val tint = if (active) MiuixTheme.colorScheme.primary else Color.White.copy(alpha = 0.72f)
+    IconButton(
+        onClick = onClick,
+        modifier = modifier,
+        minWidth = 0.dp,
+        minHeight = ReaderActionHeight,
+        cornerRadius = HudRadius,
     ) {
-        icon()
-        Spacer(Modifier.height(2.dp))
-        CupertinoText(
-            text = label,
-            fontSize = 11.sp,
-            color = if (active) scheme.accent else scheme.secondaryLabel,
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(19.dp),
+                tint = tint,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = MiuixTheme.textStyles.footnote2,
+                color = tint,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** 浮层上的一条文字动作（如「重试」）：压暗底上只能用主题蓝，不能用卡片色。 */
+@Composable
+private fun HudTextAction(text: String, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        minWidth = MinTouchTarget,
+        minHeight = MinTouchTarget,
+        cornerRadius = HudRadius,
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.primary,
             maxLines = 1,
         )
     }
@@ -741,22 +771,29 @@ private fun ActionCell(
 
 @Composable
 private fun LoadingState() {
-    val palette = CupertinoTheme.colorScheme
+    val palette = LocalReadingPalette.current
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CupertinoActivityIndicator(size = 26.dp, color = palette.accent)
+            CircularProgressIndicator(
+                progress = null,
+                size = 26.dp,
+                strokeWidth = 2.5.dp,
+                colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                    foregroundColor = palette.accent,
+                    backgroundColor = palette.accent.copy(alpha = 0.16f),
+                ),
+            )
             Spacer(Modifier.height(14.dp))
-            CupertinoText(
+            Text(
                 text = "正在排版…",
-                style = TitleSmallStyle,
-                color = palette.label,
+                style = MiuixTheme.textStyles.body1,
+                color = palette.ink,
             )
             Spacer(Modifier.height(4.dp))
-            CupertinoText(
+            Text(
                 text = "正在切分章节",
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
-                color = palette.secondaryLabel,
+                style = MiuixTheme.textStyles.footnote2,
+                color = palette.soft,
                 maxLines = 1,
             )
         }
@@ -765,30 +802,31 @@ private fun LoadingState() {
 
 @Composable
 private fun ErrorState(message: String, onRetry: () -> Unit) {
-    val palette = CupertinoTheme.colorScheme
+    val palette = LocalReadingPalette.current
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(horizontal = 36.dp),
         ) {
-            CupertinoText(
+            Text(
                 text = "读不了这一章",
-                style = TitleMediumStyle,
-                color = palette.label,
+                style = MiuixTheme.textStyles.title4,
+                color = palette.ink,
             )
             Spacer(Modifier.height(8.dp))
-            CupertinoText(
+            Text(
                 text = message,
-                style = BodySmallStyle,
-                color = palette.secondaryLabel,
+                style = MiuixTheme.textStyles.footnote1,
+                color = palette.soft,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(18.dp))
-            CupertinoButton(
-                onClick = onRetry,
-                colors = CupertinoButtonDefaults.filledButtonColors(),
-            ) {
-                CupertinoText(text = "重试", fontSize = 14.sp)
+            Button(onClick = onRetry, colors = ButtonDefaults.buttonColorsPrimary()) {
+                Text(
+                    text = "重试",
+                    style = MiuixTheme.textStyles.button,
+                    color = MiuixTheme.colorScheme.onPrimary,
+                )
             }
         }
     }
@@ -797,26 +835,26 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
 /** 一章的标题块。 */
 @Composable
 private fun ChapterHeadingBlock(number: Int, title: String, bottomGap: androidx.compose.ui.unit.Dp) {
-    val palette = CupertinoTheme.colorScheme
+    val palette = LocalReadingPalette.current
     Column(Modifier.fillMaxWidth()) {
         Spacer(Modifier.height(14.dp))
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(palette.separator)
+                .background(palette.line)
         )
         Spacer(Modifier.height(12.dp))
-        CupertinoText(
+        Text(
             text = "第 ${number.toString().padStart(2, '0')} 章",
             style = KickerStyle,
             color = palette.accent,
         )
         Spacer(Modifier.height(6.dp))
-        CupertinoText(
+        Text(
             text = title,
             style = HeadingStyle,
-            color = palette.label,
+            color = palette.ink,
         )
         Spacer(Modifier.height(bottomGap))
     }
@@ -831,7 +869,7 @@ private fun ParagraphBlock(
     highlighted: Boolean,
     bottomGap: androidx.compose.ui.unit.Dp,
 ) {
-    val palette = CupertinoTheme.colorScheme
+    val palette = LocalReadingPalette.current
     Column(Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -854,10 +892,10 @@ private fun ParagraphBlock(
                 )
                 Spacer(Modifier.width(6.dp))
             }
-            CupertinoText(
+            Text(
                 text = text,
                 style = style,
-                color = palette.label,
+                color = palette.ink,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -867,24 +905,18 @@ private fun ParagraphBlock(
 
 /** 上一章 / 下一章的窄箭头，和进度信息挤在同一行。 */
 @Composable
-private fun Chevron(glyph: String, enabled: Boolean, onClick: () -> Unit) {
-    val palette = CupertinoTheme.colorScheme
-    Box(
-        Modifier
-            .size(MinTouchTarget)
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
+private fun HudChevron(glyph: String, enabled: Boolean, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        minWidth = 34.dp,
+        minHeight = 34.dp,
+        cornerRadius = 17.dp,
     ) {
-        CupertinoText(
+        Text(
             text = glyph,
-            fontSize = 18.sp,
-            color = if (enabled) palette.label else palette.tertiaryLabel,
+            style = MiuixTheme.textStyles.title4,
+            color = if (enabled) Color.White else Color.White.copy(alpha = 0.26f),
             maxLines = 1,
         )
     }

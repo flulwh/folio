@@ -1,26 +1,15 @@
 package com.folio.reader.ui.reader
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextIndent
@@ -28,24 +17,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.folio.reader.data.SettingsStore
+import com.folio.reader.ui.FolioCardDivider
+import com.folio.reader.ui.FolioGroupCard
 import com.folio.reader.ui.FolioPaletteSelector
-import com.folio.reader.ui.FolioSectionTitle
+import com.folio.reader.ui.FolioSectionHeader
 import com.folio.reader.ui.FolioSegmentedControl
 import com.folio.reader.ui.FolioSheet
-import com.folio.reader.ui.FolioSliderItem
-import com.folio.reader.ui.FolioSwitchItem
+import com.folio.reader.ui.FolioSliderRow
+import com.folio.reader.ui.FolioSwitchRow
 import com.folio.reader.ui.FontFamilies
+import com.folio.reader.ui.RowInset
 import com.folio.reader.ui.SettingsUiState
-import io.github.alexzhirkevich.cupertino.CupertinoSegmentedControl
-import io.github.alexzhirkevich.cupertino.CupertinoSegmentedControlTab
-import io.github.alexzhirkevich.cupertino.CupertinoSlider
-import io.github.alexzhirkevich.cupertino.CupertinoSwitch
-import io.github.alexzhirkevich.cupertino.CupertinoText
-import io.github.alexzhirkevich.cupertino.ExperimentalCupertinoApi
-import io.github.alexzhirkevich.cupertino.section.CupertinoSection
-import io.github.alexzhirkevich.cupertino.section.SectionItem
-import io.github.alexzhirkevich.cupertino.section.SectionStyle
-import io.github.alexzhirkevich.cupertino.theme.CupertinoTheme
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
 
 /** 排版面板顶部的试样，用当前字号 / 行距 / 字距 / 段距实时排版。 */
@@ -56,10 +41,13 @@ private const val SPECIMEN_TWO =
     "排版不是装饰，而是一种秩序：一页里所有的数字都该对齐，所有的分隔都只留一条线。"
 
 /**
- * 排版面板（Cupertino）：阅读方式 + 试样 + 正文 / 字体 / 底色 / 版面 / 自动滚动 / 翻页。
+ * 排版面板（HyperOS）：阅读方式 + 试样 + 正文 / 字体 / 底色 / 版面 / 自动滚动 / 翻页。
  * 所有改动即时生效，不做二次确认。
+ *
+ * 形态沿用澎湃 OS 设置页：小标题（SmallTitle）下面挂一张 16dp 圆角的白卡片，
+ * 卡片里行与行之间一条左侧 16dp 起笔的发丝线；滑杆用 [FolioSliderRow]，
+ * 开关用 [FolioSwitchRow]，分段控件用 [FolioSegmentedControl]。
  */
-@OptIn(ExperimentalCupertinoApi::class)
 @Composable
 fun ReaderStyleSheet(
     state: SettingsUiState,
@@ -78,7 +66,7 @@ fun ReaderStyleSheet(
     onReadingMode: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val scheme = CupertinoTheme.colorScheme
+    val scheme = MiuixTheme.colorScheme
     val specimenStyle = TextStyle(
         fontFamily = FontFamilies.rememberReaderFamily(
             state.userFontId,
@@ -89,18 +77,19 @@ fun ReaderStyleSheet(
         letterSpacing = state.letterSpacingEm.em,
         textIndent = if (state.firstLineIndent) TextIndent(firstLine = 2.em) else TextIndent.None,
     )
+    val speedIndex = state.autoScrollSpeed.coerceIn(0, 3)
 
     FolioSheet(onDismiss = onDismiss, title = "排版", subtitle = "TYPE / STYLE") {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 16.dp),
+                .padding(bottom = 8.dp),
         ) {
             // 阅读方式
             StyleSection(title = "阅读方式") {
-                SectionItem(title = {
-                    Segmented(
+                CardInset {
+                    FolioSegmentedControl(
                         options = listOf("上下滚动", "左右翻页"),
                         selectedIndex = if (state.readingMode == SettingsStore.MODE_PAGED) 1 else 0,
                         onSelect = {
@@ -109,22 +98,20 @@ fun ReaderStyleSheet(
                             )
                         },
                     )
-                })
+                }
             }
 
             // 试样
             StyleSection(title = "字样") {
-                SectionItem(title = {
-                    Column {
-                        CupertinoText(text = SPECIMEN_ONE, color = scheme.label, style = specimenStyle)
-                        Spacer(Modifier.height((state.fontSizeSp * state.paragraphSpacing).dp))
-                        CupertinoText(text = SPECIMEN_TWO, color = scheme.label, style = specimenStyle)
-                    }
-                })
+                CardInset {
+                    Text(text = SPECIMEN_ONE, style = specimenStyle, color = scheme.onSurface)
+                    Spacer(Modifier.height((state.fontSizeSp * state.paragraphSpacing).dp))
+                    Text(text = SPECIMEN_TWO, style = specimenStyle, color = scheme.onSurface)
+                }
             }
 
             StyleSection(title = "正文") {
-                SliderRow(
+                StyleSlider(
                     title = "字号",
                     valueLabel = "${state.fontSizeSp.roundToInt()}sp",
                     value = state.fontSizeSp,
@@ -132,7 +119,8 @@ fun ReaderStyleSheet(
                     minValue = 12f,
                     maxValue = 32f,
                 )
-                SliderRow(
+                FolioCardDivider()
+                StyleSlider(
                     title = "行距",
                     valueLabel = String.format("%.1f×", state.lineHeight),
                     value = state.lineHeight,
@@ -140,7 +128,8 @@ fun ReaderStyleSheet(
                     minValue = 1.3f,
                     maxValue = 2.4f,
                 )
-                SliderRow(
+                FolioCardDivider()
+                StyleSlider(
                     title = "字距",
                     valueLabel = String.format("%.2fem", state.letterSpacingEm),
                     value = state.letterSpacingEm,
@@ -148,7 +137,8 @@ fun ReaderStyleSheet(
                     minValue = 0f,
                     maxValue = 0.12f,
                 )
-                SliderRow(
+                FolioCardDivider()
+                StyleSlider(
                     title = "段距",
                     valueLabel = String.format("%.1f×", state.paragraphSpacing),
                     value = state.paragraphSpacing,
@@ -156,12 +146,14 @@ fun ReaderStyleSheet(
                     minValue = 0f,
                     maxValue = 2f,
                 )
-                SwitchRow(
+                FolioCardDivider()
+                StyleSwitch(
                     title = "首行缩进",
                     checked = state.firstLineIndent,
                     onCheckedChange = onFirstLineIndent,
                 )
-                SwitchRow(
+                FolioCardDivider()
+                StyleSwitch(
                     title = "保持屏幕常亮",
                     checked = state.keepScreenOn,
                     onCheckedChange = onKeepScreenOn,
@@ -169,8 +161,8 @@ fun ReaderStyleSheet(
             }
 
             StyleSection(title = "字体") {
-                SectionItem(title = {
-                    Segmented(
+                CardInset {
+                    FolioSegmentedControl(
                         options = listOf("宋体", "黑体"),
                         selectedIndex = if (state.fontFamily == SettingsStore.FONT_SANS) 1 else 0,
                         onSelect = { index ->
@@ -179,20 +171,20 @@ fun ReaderStyleSheet(
                             )
                         },
                     )
-                })
+                }
             }
 
             StyleSection(title = "底色") {
-                SectionItem(title = {
+                CardInset {
                     FolioPaletteSelector(
                         selectedId = state.themePreset,
                         onSelect = onThemePreset,
                     )
-                })
+                }
             }
 
             StyleSection(title = "版面") {
-                SliderRow(
+                StyleSlider(
                     title = "页边距",
                     valueLabel = "${state.pagePadding}dp",
                     value = state.pagePadding.toFloat(),
@@ -203,31 +195,36 @@ fun ReaderStyleSheet(
             }
 
             StyleSection(title = "自动滚动") {
-                SectionItem(title = {
-                    Segmented(
+                CardInset {
+                    FolioSegmentedControl(
                         options = listOf("慢", "稳", "快", "疾"),
-                        selectedIndex = state.autoScrollSpeed.coerceIn(0, 3),
+                        selectedIndex = speedIndex,
                         onSelect = onAutoScrollSpeed,
                     )
-                })
-                SectionItem(trailingContent = {
-                    CupertinoText(
-                        text = "${SettingsStore.AUTO_SCROLL_SPEEDS[state.autoScrollSpeed.coerceIn(0, 3)]} px/s",
-                        fontSize = 12.sp,
-                    )
-                }) {
-                    CupertinoText(text = "当前速度", fontSize = 14.sp, color = scheme.label)
                 }
+                FolioCardDivider()
+                BasicComponent(
+                    title = "当前速度",
+                    rightActions = {
+                        Text(
+                            text = "${SettingsStore.AUTO_SCROLL_SPEEDS[speedIndex]} px/s",
+                            style = MiuixTheme.textStyles.body2,
+                            color = scheme.onSurfaceVariantSummary,
+                            maxLines = 1,
+                        )
+                    },
+                )
             }
 
             StyleSection(title = "翻页") {
-                SwitchRow(
+                StyleSwitch(
                     title = "点两侧翻页",
                     summary = "左侧上一页 / 右侧下一页，中间切换工具栏",
                     checked = state.tapToTurn,
                     onCheckedChange = onTapToTurn,
                 )
-                SwitchRow(
+                FolioCardDivider()
+                StyleSwitch(
                     title = "音量键翻页",
                     summary = "音量上键上一页、下键下一页",
                     checked = state.volumeKeysTurn,
@@ -238,23 +235,28 @@ fun ReaderStyleSheet(
     }
 }
 
-/** 一组 Cupertino 分组卡片，标题用小号灰字。 */
-@OptIn(ExperimentalCupertinoApi::class)
+/** 一组：小标题 + 一张白卡片（卡片两侧自带 16dp 外边距）。 */
 @Composable
 private fun StyleSection(
     title: String,
-    content: @Composable io.github.alexzhirkevich.cupertino.section.SectionScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    CupertinoSection(
-        style = SectionStyle.InsetGrouped,
-        title = { FolioSectionTitle(title) },
+    FolioSectionHeader(text = title, topGap = 16.dp)
+    Spacer(Modifier.height(6.dp))
+    FolioGroupCard(content = content)
+}
+
+/** 卡片里非「行」的内容（分段控件、试样、底色块）统一在 16dp 内边距里排。 */
+@Composable
+private fun CardInset(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(RowInset),
         content = content,
     )
 }
 
-@OptIn(ExperimentalCupertinoApi::class)
 @Composable
-private fun io.github.alexzhirkevich.cupertino.section.SectionScope.SliderRow(
+private fun StyleSlider(
     title: String,
     valueLabel: String,
     value: Float,
@@ -262,7 +264,7 @@ private fun io.github.alexzhirkevich.cupertino.section.SectionScope.SliderRow(
     minValue: Float,
     maxValue: Float,
 ) {
-    FolioSliderItem(
+    FolioSliderRow(
         title = title,
         valueLabel = valueLabel,
         value = value,
@@ -272,31 +274,17 @@ private fun io.github.alexzhirkevich.cupertino.section.SectionScope.SliderRow(
     )
 }
 
-@OptIn(ExperimentalCupertinoApi::class)
 @Composable
-private fun io.github.alexzhirkevich.cupertino.section.SectionScope.SwitchRow(
+private fun StyleSwitch(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     summary: String? = null,
 ) {
-    FolioSwitchItem(
+    FolioSwitchRow(
         title = title,
         summary = summary,
         checked = checked,
         onCheckedChange = onCheckedChange,
-    )
-}
-
-@Composable
-private fun Segmented(
-    options: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-) {
-    FolioSegmentedControl(
-        options = options,
-        selectedIndex = selectedIndex,
-        onSelect = onSelect,
     )
 }
