@@ -48,7 +48,8 @@ class MainActivity : FragmentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            FolioTheme(preset = settings.themePreset) {
+            // 主题色：用户在设置页选的强调色（没选过就用纸色自带的澎湃蓝）。
+            FolioTheme(preset = settings.themePreset, accentArgb = settings.accent) {
                 Box(Modifier.fillMaxSize()) {
                     FolioNav(session)
                     // 挂在导航之上：阅读器里也能弹出来，不会被页面盖住

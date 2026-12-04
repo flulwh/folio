@@ -1,5 +1,6 @@
 package com.folio.reader.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +72,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.folio.reader.core.Book
 import com.folio.reader.core.Origin
+import com.folio.reader.core.SyncState
 import com.folio.reader.data.ConnectionState
 import com.folio.reader.data.CoverImage
 import com.folio.reader.net.Notice
@@ -82,15 +86,22 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.ListPopup
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.PullToRefresh
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.icons.basic.ArrowRight
 import top.yukonga.miuix.kmp.icon.icons.useful.Cancel
+import top.yukonga.miuix.kmp.icon.icons.useful.Confirm
 import top.yukonga.miuix.kmp.icon.icons.useful.More
 import top.yukonga.miuix.kmp.icon.icons.useful.Refresh
 import top.yukonga.miuix.kmp.icon.icons.useful.Search
+import top.yukonga.miuix.kmp.icon.icons.useful.SelectAll
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.G2RoundedCornerShape
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -148,6 +159,13 @@ fun ShelfScreen(
     var pendingRemove by remember { mutableStateOf<Book?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
+    // 多选：纯页面内局部状态，不进 SessionStore —— 一套「选了哪几本」不值得写盘，
+    // 也不该让同步 / 书架状态机跟着它变化。
+    var selecting by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
+    // 批量移出的待确认列表；非空时弹确认面板。
+    var pendingBatchRemove by remember { mutableStateOf<List<Book>?>(null) }
+
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris -> vm.importDocuments(uris) }
@@ -192,151 +210,284 @@ fun ShelfScreen(
 
     val importAction = { importLauncher.launch(IMPORT_MIME_TYPES) }
 
-    FolioPageScaffold(
-        title = "书架",
+    /* ---------------- 多选（页面内局部状态） ---------------- */
+
+    // 可选集合按当前分区里的书算：分区已经做过过滤 + 去重，全选不会选到看不见的书。
+    val selectableIds = remember(sections) {
+        sections.flatMap { it.books }.map { it.id }.distinct()
+    }
+    val allSelected = selectableIds.isNotEmpty() && selectableIds.all { it in selectedIds }
+    val selectedBooks = remember(state.books, selectedIds) {
+        if (selectedIds.isEmpty()) emptyList() else state.books.filter { it.id in selectedIds }
+    }
+    val exitSelection = {
+        selecting = false
+        selectedIds = emptySet()
+    }
+    val toggleSelect: (String) -> Unit = { id ->
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+    }
+
+    // 多选时返回键只退出多选，不退出页面。
+    BackHandler(enabled = selecting) { exitSelection() }
+
+    val scheme = MiuixTheme.colorScheme
+    val scrollBehavior = MiuixScrollBehavior()
+
+    // 下拉刷新的转圈由 PullToRefresh 自己接管，但「结束」要靠 isRefreshing 落回 false。
+    // 同步没起来时（没填地址 / 非 Wi-Fi / 连不上）syncNow 只弹一条提示，不会把
+    // syncing 置真，转圈就会卡在阈值上、连网格的滚动一起吞掉 —— 这里给它一个兜底。
+    var pullRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(pullRefreshing, state.syncing) {
+        if (state.syncing) {
+            pullRefreshing = false
+        } else if (pullRefreshing) {
+            kotlinx.coroutines.delay(1500)
+            if (!state.syncing) pullRefreshing = false
+        }
+    }
+
+    Scaffold(
         modifier = Modifier.fillMaxSize(),
-        largeTitle = true,
-        bottomBar = bottomBar,
-        contentMaxWidth = LibraryContentMaxWidth,
-        actions = {
-            ShelfTopBarActions(
-                state = state,
-                searchOpen = searchOpen,
-                hasUnreadNotices = notices.unreadCount > 0,
-                onToggleSearch = { searchOpen = !searchOpen },
-                onImport = importAction,
-                onSync = { vm.syncNow() },
-                onOpenNotices = onOpenNotices,
-            )
+        containerColor = scheme.background,
+        topBar = {
+            if (selecting) {
+                // 多选：收起大标题，顶栏直接变计数（HyperOS 相册就是这么做的）。
+                SmallTopAppBar(
+                    title = "已选 ${selectedIds.size} 本",
+                    color = scheme.surface,
+                    navigationIcon = {
+                        FolioTextAction(text = "取消", onClick = { exitSelection() })
+                    },
+                    actions = {
+                        FolioTextAction(
+                            text = if (allSelected) "反选" else "全选",
+                            onClick = {
+                                selectedIds = if (allSelected) emptySet() else selectableIds.toSet()
+                            },
+                        )
+                        FolioTextAction(text = "完成", onClick = { exitSelection() })
+                    },
+                )
+            } else {
+                TopAppBar(
+                    title = "书架",
+                    largeTitle = "书架",
+                    color = scheme.surface,
+                    actions = {
+                        ShelfTopBarActions(
+                            state = state,
+                            searchOpen = searchOpen,
+                            hasUnreadNotices = notices.unreadCount > 0,
+                            onToggleSearch = { searchOpen = !searchOpen },
+                            onImport = importAction,
+                            onSync = { vm.syncNow() },
+                            onOpenNotices = onOpenNotices,
+                        )
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
-    ) { padding ->
-        // 列数跟着可用宽度走：手机 3 列、横屏 4–5 列、平板 6 列。
-        // 固定 3 列在平板上会把封面拉到 200dp 以上，一屏只剩 6 本。
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(shelfColumnsFor(maxWidth)),
-                state = gridState,
-                // folioScroll：把滚动接到顶栏的折叠行为上，大标题才会跟着收起。
-                modifier = Modifier.fillMaxSize().folioScroll(),
-                contentPadding = PaddingValues(
-                    start = PageMargin,
-                    end = PageMargin,
-                    top = padding.calculateTopPadding() + 8.dp,
-                    bottom = padding.calculateBottomPadding() + 24.dp,
-                ),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                item(key = "shelf-header", span = { GridItemSpan(maxLineSpan) }) {
-                    ShelfHeader(
-                        state = state,
-                        searchOpen = searchOpen,
-                        onQueryChange = vm::setQuery,
-                        onSelectFilter = vm::setFilter,
-                        onOpenSyncStatus = onOpenSyncStatus,
-                        onConnect = onOpenSettings,
-                        onDismissOfflineBanner = vm::dismissBanner,
-                        notice = notices.bannerNotice,
-                        onDismissNotice = vm::dismissNotice,
-                        importing = state.importing,
-                        importLabel = state.importLabel.ifBlank { "正在导入…" },
+        bottomBar = {
+            Column {
+                if (selecting) {
+                    SelectionActionBar(
+                        onSyncSelected = {
+                            val uploadable = selectedBooks.count {
+                                it.hasLocalFile && !it.isCloud && !it.isSourceBook
+                            }
+                            if (selectedBooks.isEmpty()) {
+                                message = "先选几本再操作"
+                            } else {
+                                exitSelection()
+                                if (uploadable > 0) {
+                                    vm.syncNow()
+                                    message = "已把所选的 $uploadable 本交给同步"
+                                } else {
+                                    message = "所选的书还没有本机正文，没有可上传的内容"
+                                }
+                            }
+                        },
+                        onRemoveSelected = {
+                            if (selectedBooks.isEmpty()) message = "先选几本再操作"
+                            else pendingBatchRemove = selectedBooks
+                        },
                     )
                 }
-
-                item(key = "shelf-discover", span = { GridItemSpan(maxLineSpan) }) {
-                    ShelfDiscover(vm, onOpenSources, onOpenBook)
-                }
-
-                if (sections.isEmpty()) {
-                    item(key = "shelf-empty", span = { GridItemSpan(maxLineSpan) }) {
-                        // 固定高度而不是 heightIn：网格项的最大高度是无穷大，
-                        // heightIn 会让 EmptyShelf 的 fillMaxSize 失效、内容贴顶。
-                        Box(Modifier.fillMaxWidth().height(340.dp)) {
-                            EmptyShelf(
-                                hasBooks = state.books.isNotEmpty(),
-                                onImport = importAction,
-                                onConnect = onOpenSettings,
-                            )
-                        }
-                    }
-                } else {
-                    sections.forEach { section ->
-                        if (section.key == "continue") {
-                            item(
-                                key = "continue-hero",
-                                span = { GridItemSpan(maxLineSpan) },
+                bottomBar()
+            }
+        },
+    ) { padding ->
+        CompositionLocalProvider(LocalFolioScrollBehavior provides scrollBehavior) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = LibraryContentMaxWidth).fillMaxWidth()) {
+                    // 列数跟着可用宽度走：手机 3 列、横屏 4–5 列、平板 6 列。
+                    // 固定 3 列在平板上会把封面拉到 200dp 以上，一屏只剩 6 本。
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        PullToRefresh(
+                            isRefreshing = state.syncing || pullRefreshing,
+                            onRefresh = {
+                                pullRefreshing = true
+                                vm.syncNow()
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                            // 只借它给转圈定位到状态栏下方：网格自己的内边距还在网格上，
+                            // 两处各管一件事，不会叠成双份留白。
+                            contentPadding = PaddingValues(top = padding.calculateTopPadding()),
+                            topAppBarScrollBehavior = null,
+                            color = scheme.primary,
+                            refreshTexts = PULL_REFRESH_TEXTS,
+                            refreshTextStyle = MiuixTheme.textStyles.footnote2,
+                        ) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(shelfColumnsFor(maxWidth)),
+                                state = gridState,
+                                // folioScroll：把滚动接到顶栏的折叠行为上，大标题才会跟着收起。
+                                modifier = Modifier.fillMaxSize().folioScroll(),
+                                contentPadding = PaddingValues(
+                                    start = PageMargin,
+                                    end = PageMargin,
+                                    top = padding.calculateTopPadding() + 8.dp,
+                                    bottom = padding.calculateBottomPadding() + 24.dp,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
-                                val featured = section.books.first()
-                                ContinueCard(
-                                    book = featured,
-                                    state = state,
-                                    onOpen = { onOpenBook(featured) },
-                                )
-                            }
-                        } else {
-                            item(
-                                key = "header-${section.key}",
-                                span = { GridItemSpan(maxLineSpan) },
-                            ) {
-                                SectionLabel(
-                                    title = section.title.substringBefore("（"),
-                                    count = section.books.size,
-                                    action = null,
-                                    onAction = onOpenSources,
-                                )
-                            }
-                            itemsIndexed(
-                                items = section.books,
-                                key = { _, book -> "book-${section.key}-${book.id}" },
-                            ) { index, book ->
-                                val rowKey = "${section.key}-${book.id}"
-                                Reveal(index = index) {
-                                    BookCell(
-                                        book = book,
-                                        // 只传单元格自己用得到的值：整份 ShelfUiState 是不稳定类型，
-                                        // 传进来会让同步 / 进度变化时每个可见封面都跟着重组。
-                                        badge = state.badgeOf(book),
-                                        transferPercent = state.transferPercent(book),
-                                        percent = state.progressPercentOf(book),
-                                        summary = state.progressSummaryOf(book),
-                                        readable = state.readable(book),
-                                        highlighted = state.highlightId == book.id,
-                                        menuOpen = menuFor == rowKey,
-                                        onToggleMenu = {
-                                            menuFor = if (menuFor == rowKey) null else rowKey
-                                        },
-                                        onOpen = {
-                                            menuFor = null
-                                            onOpenBook(book)
-                                        },
-                                        onDownload = {
-                                            menuFor = null
-                                            vm.downloadOffline(book)
-                                        },
-                                        onDeleteLocal = {
-                                            menuFor = null
-                                            pendingDelete = book
-                                        },
-                                        onRemoveFromShelf = {
-                                            menuFor = null
-                                            pendingRemove = book
-                                        },
-                                        onSyncStatus = {
-                                            menuFor = null
-                                            onOpenSyncStatus()
-                                        },
+                                item(key = "shelf-header", span = { GridItemSpan(maxLineSpan) }) {
+                                    ShelfHeader(
+                                        state = state,
+                                        searchOpen = searchOpen,
+                                        onQueryChange = vm::setQuery,
+                                        onSelectFilter = vm::setFilter,
+                                        onOpenSyncStatus = onOpenSyncStatus,
+                                        onConnect = onOpenSettings,
+                                        onDismissOfflineBanner = vm::dismissBanner,
+                                        notice = notices.bannerNotice,
+                                        onDismissNotice = vm::dismissNotice,
+                                        importing = state.importing,
+                                        importLabel = state.importLabel.ifBlank { "正在导入…" },
                                     )
+                                }
+
+                                item(key = "shelf-discover", span = { GridItemSpan(maxLineSpan) }) {
+                                    ShelfDiscover(vm, onOpenSources, onOpenBook)
+                                }
+
+                                if (sections.isEmpty()) {
+                                    item(key = "shelf-empty", span = { GridItemSpan(maxLineSpan) }) {
+                                        // 固定高度而不是 heightIn：网格项的最大高度是无穷大，
+                                        // heightIn 会让 EmptyShelf 的 fillMaxSize 失效、内容贴顶。
+                                        Box(Modifier.fillMaxWidth().height(340.dp)) {
+                                            EmptyShelf(
+                                                hasBooks = state.books.isNotEmpty(),
+                                                onImport = importAction,
+                                                onConnect = onOpenSettings,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    sections.forEach { section ->
+                                        if (section.key == "continue") {
+                                            item(
+                                                key = "continue-hero",
+                                                span = { GridItemSpan(maxLineSpan) },
+                                            ) {
+                                                val featured = section.books.first()
+                                                ContinueCard(
+                                                    book = featured,
+                                                    state = state,
+                                                    selectMode = selecting,
+                                                    selected = featured.id in selectedIds,
+                                                    onOpen = {
+                                                        if (selecting) {
+                                                            toggleSelect(featured.id)
+                                                        } else {
+                                                            onOpenBook(featured)
+                                                        }
+                                                    },
+                                                )
+                                            }
+                                        } else {
+                                            item(
+                                                key = "header-${section.key}",
+                                                span = { GridItemSpan(maxLineSpan) },
+                                            ) {
+                                                SectionLabel(
+                                                    title = section.title.substringBefore("（"),
+                                                    count = section.books.size,
+                                                    action = null,
+                                                    onAction = onOpenSources,
+                                                )
+                                            }
+                                            itemsIndexed(
+                                                items = section.books,
+                                                key = { _, book -> "book-${section.key}-${book.id}" },
+                                            ) { index, book ->
+                                                val rowKey = "${section.key}-${book.id}"
+                                                Reveal(index = index) {
+                                                    BookCell(
+                                                        book = book,
+                                                        // 只传单元格自己用得到的值：整份 ShelfUiState 是不稳定类型，
+                                                        // 传进来会让同步 / 进度变化时每个可见封面都跟着重组。
+                                                        badge = state.badgeOf(book),
+                                                        transferPercent = state.transferPercent(book),
+                                                        percent = state.progressPercentOf(book),
+                                                        summary = state.progressSummaryOf(book),
+                                                        readable = state.readable(book),
+                                                        highlighted = state.highlightId == book.id,
+                                                        selectMode = selecting,
+                                                        selected = book.id in selectedIds,
+                                                        menuOpen = menuFor == rowKey,
+                                                        onToggleSelect = { toggleSelect(book.id) },
+                                                        onToggleMenu = {
+                                                            menuFor = if (menuFor == rowKey) null else rowKey
+                                                        },
+                                                        onOpen = {
+                                                            menuFor = null
+                                                            onOpenBook(book)
+                                                        },
+                                                        onSelectMode = {
+                                                            menuFor = null
+                                                            selecting = true
+                                                            selectedIds = setOf(book.id)
+                                                        },
+                                                        onDownload = {
+                                                            menuFor = null
+                                                            vm.downloadOffline(book)
+                                                        },
+                                                        onDeleteLocal = {
+                                                            menuFor = null
+                                                            pendingDelete = book
+                                                        },
+                                                        onRemoveFromShelf = {
+                                                            menuFor = null
+                                                            pendingRemove = book
+                                                        },
+                                                        onSyncStatus = {
+                                                            menuFor = null
+                                                            onOpenSyncStatus()
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            }
-        }
 
-        message?.let { text ->
-            Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
-                Snack(text = text, onDismiss = { message = null })
+                    message?.let { text ->
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .padding(bottom = padding.calculateBottomPadding()),
+                        ) {
+                            Snack(text = text, onDismiss = { message = null })
+                        }
+                    }
+                }
             }
         }
     }
@@ -366,7 +517,47 @@ fun ShelfScreen(
             },
         )
     }
+
+    // 批量移出：只有「手机上是唯一副本」的书才不可逆，那几本必须在确认里点名。
+    // 走的是同一套 ConfirmSheet + 既有的 deleteLocalCopy / removeFromShelf，不另起协议。
+    pendingBatchRemove?.let { books ->
+        val uniqueCopies = books.filter { isOnlyCopyOnPhone(it, state) }
+        val uniqueNames = uniqueCopies
+            .take(3)
+            .joinToString("、") { "《${it.title}》" } +
+            if (uniqueCopies.size > 3) " 等 ${uniqueCopies.size} 本" else ""
+        ConfirmSheet(
+            title = "移出所选的 ${books.size} 本？",
+            summary = buildString {
+                append("这 ${books.size} 本会从手机书架消失，桌面端上的书不受影响。")
+                if (uniqueCopies.isNotEmpty()) {
+                    append("其中 $uniqueNames 在手机上是唯一副本，移出后两端都没有了。")
+                }
+            },
+            confirmText = "移出",
+            onCancel = { pendingBatchRemove = null },
+            onConfirm = {
+                pendingBatchRemove = null
+                books.forEach { book ->
+                    if (isOnlyCopyOnPhone(book, state)) vm.deleteLocalCopy(book) else vm.removeFromShelf(book)
+                }
+                exitSelection()
+            },
+        )
+    }
 }
+
+/**
+ * 这本书是不是「手机上的唯一副本」：正文在手机、来源是本机、还没上传到桌面端。
+ *
+ * 桌面端的书（[Origin.DESKTOP]）和已经同步过的本机书，删掉手机这份都还有另一份；
+ * 只有本机导入、从未上传过的那些，删了就是真的没了。
+ */
+private fun isOnlyCopyOnPhone(book: Book, state: ShelfUiState): Boolean =
+    book.hasLocalFile &&
+        !book.isCloud &&
+        book.origin == Origin.LOCAL &&
+        state.stateOf(book) != SyncState.SYNCED
 
 /* ---------------- 头部区 ---------------- */
 
@@ -799,6 +990,8 @@ private fun ContinueCard(
     book: Book,
     state: ShelfUiState,
     onOpen: () -> Unit,
+    selectMode: Boolean = false,
+    selected: Boolean = false,
 ) {
     val scheme = MiuixTheme.colorScheme
     val summary = state.progressSummaryOf(book)
@@ -812,13 +1005,24 @@ private fun ContinueCard(
         onClick = onOpen,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CoverArt(
-                book = book,
-                dimmed = false,
-                modifier = Modifier.width(62.dp).aspectRatio(0.68f),
-                radius = 12.dp,
-                initialSize = 24.sp,
-            )
+            Box {
+                CoverArt(
+                    book = book,
+                    dimmed = false,
+                    modifier = Modifier.width(62.dp).aspectRatio(0.68f),
+                    radius = 12.dp,
+                    initialSize = 24.sp,
+                    highlighted = selected,
+                )
+                // 多选时这张「继续阅读」也能被选中：封面右上角挂同一颗勾选徽标。
+                if (selectMode) {
+                    SelectionBadge(
+                        selected = selected,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(3.dp),
+                        size = 18.dp,
+                    )
+                }
+            }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -898,6 +1102,10 @@ private fun BookCell(
     onDeleteLocal: () -> Unit,
     onRemoveFromShelf: () -> Unit,
     onSyncStatus: () -> Unit,
+    selectMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: () -> Unit = {},
+    onSelectMode: () -> Unit = {},
 ) {
     val scheme = MiuixTheme.colorScheme
     val dimmed = !readable
@@ -910,8 +1118,9 @@ private fun BookCell(
             .combinedClickable(
                 interactionSource = source,
                 indication = null,
-                onClick = onOpen,
-                onLongClick = onToggleMenu,
+                // 多选时单击 = 选中 / 取消，长按不再弹菜单（两件事会互相抢手势）。
+                onClick = if (selectMode) onToggleSelect else onOpen,
+                onLongClick = if (selectMode) null else onToggleMenu,
             ),
     ) {
         Box {
@@ -919,8 +1128,23 @@ private fun BookCell(
                 book = book,
                 dimmed = dimmed,
                 modifier = Modifier.fillMaxWidth().aspectRatio(0.68f),
-                highlighted = highlighted,
+                highlighted = highlighted || selected,
             )
+            // 选中态：主题蓝 12% 遮罩盖住封面，勾选徽标在右上角。
+            if (selected) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .clip(G2RoundedCornerShape(12.dp))
+                        .background(scheme.primary.copy(alpha = 0.12f))
+                )
+            }
+            if (selectMode) {
+                SelectionBadge(
+                    selected = selected,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                )
+            }
             if (badge != BookBadge.NONE) {
                 Row(
                     modifier = Modifier
@@ -962,48 +1186,64 @@ private fun BookCell(
             }
             // ⋯：封面右上角常驻，点一下就是旧版列表里的那套菜单。
             // 圆点视觉仍是 24dp，触控区放到 36dp——封面墙一格不到 110dp，手指按 24dp 太挤。
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(2.dp)
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onToggleMenu),
-                contentAlignment = Alignment.Center,
-            ) {
+            // 多选时整颗藏起来：那时单击已经变成「选中」，再挂一个菜单入口只会添乱。
+            if (!selectMode) {
                 Box(
                     Modifier
-                        .size(24.dp)
+                        .align(Alignment.TopEnd)
+                        .padding(2.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
-                        .background(scheme.surface.copy(alpha = 0.86f)),
+                        .clickable(onClick = onToggleMenu),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = MiuixIcons.Useful.More,
-                        contentDescription = "书籍操作",
-                        modifier = Modifier.size(14.dp),
-                        tint = scheme.onSurfaceVariantSummary,
-                    )
-                }
-                // ListPopup 只在 show 为真时才铺弹出层：折叠状态下几十个封面
-                // 各挂一个弹出层宿主，滚动时纯属白搭构图与测量。
-                val showMenu = remember { mutableStateOf(menuOpen) }
-                LaunchedEffect(menuOpen) { showMenu.value = menuOpen }
-                ListPopup(
-                    show = showMenu,
-                    onDismissRequest = { if (menuOpen) onToggleMenu() },
-                ) {
-                    ListPopupColumn {
-                        if (!book.isCloud && !book.isSourceBook && !book.hasLocalFile) {
-                            BasicComponent(title = "下载到手机", onClick = onDownload)
+                    Box(
+                        Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(scheme.surface.copy(alpha = 0.86f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Useful.More,
+                            contentDescription = "书籍操作",
+                            modifier = Modifier.size(14.dp),
+                            tint = scheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    // ListPopup 只在 show 为真时才铺弹出层：折叠状态下几十个封面
+                    // 各挂一个弹出层宿主，滚动时纯属白搭构图与测量。
+                    val showMenu = remember { mutableStateOf(menuOpen) }
+                    LaunchedEffect(menuOpen) { showMenu.value = menuOpen }
+                    ListPopup(
+                        show = showMenu,
+                        onDismissRequest = { if (menuOpen) onToggleMenu() },
+                    ) {
+                        ListPopupColumn {
+                            // 多选的入口：点它进多选，并默认选中当前这本。
+                            BasicComponent(
+                                title = "选择",
+                                leftAction = {
+                                    Icon(
+                                        imageVector = MiuixIcons.Useful.SelectAll,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = scheme.primary,
+                                    )
+                                },
+                                onClick = onSelectMode,
+                            )
+                            if (!book.isCloud && !book.isSourceBook && !book.hasLocalFile) {
+                                BasicComponent(title = "下载到手机", onClick = onDownload)
+                            }
+                            if (book.hasLocalFile) {
+                                BasicComponent(title = "删除本机副本", onClick = onDeleteLocal)
+                            }
+                            if (book.origin == Origin.DESKTOP || book.isSourceBook) {
+                                BasicComponent(title = "从手机书架移除", onClick = onRemoveFromShelf)
+                            }
+                            BasicComponent(title = "查看同步状态", onClick = onSyncStatus)
                         }
-                        if (book.hasLocalFile) {
-                            BasicComponent(title = "删除本机副本", onClick = onDeleteLocal)
-                        }
-                        if (book.origin == Origin.DESKTOP || book.isSourceBook) {
-                            BasicComponent(title = "从手机书架移除", onClick = onRemoveFromShelf)
-                        }
-                        BasicComponent(title = "查看同步状态", onClick = onSyncStatus)
                     }
                 }
             }
@@ -1014,7 +1254,7 @@ private fun BookCell(
             style = MiuixTheme.textStyles.footnote1,
             fontWeight = FontWeight.Medium,
             color = when {
-                highlighted -> scheme.primary
+                highlighted || selected -> scheme.primary
                 dimmed -> scheme.disabledOnSurface
                 else -> scheme.onSurface
             },
@@ -1037,6 +1277,79 @@ private fun BookCell(
                 style = MiuixTheme.textStyles.footnote2,
                 color = scheme.onSurfaceVariantSummary,
                 maxLines = 1,
+            )
+        }
+    }
+}
+
+/* ---------------- 多选 ---------------- */
+
+/**
+ * 多选的勾选徽标。
+ *
+ * 选中 = 主题蓝实心圆 + 对勾；未选中 = 一层薄白底 + 中性色描边的空心圈
+ * （白底只为压在封面照片上也看得清，视觉上仍是空的）。
+ */
+@Composable
+private fun SelectionBadge(
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    size: Dp = 22.dp,
+) {
+    val scheme = MiuixTheme.colorScheme
+    Box(
+        modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(if (selected) scheme.primary else scheme.surface.copy(alpha = 0.55f))
+            .border(
+                width = 1.2.dp,
+                color = if (selected) scheme.primary else scheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
+                shape = CircleShape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = MiuixIcons.Useful.Confirm,
+                contentDescription = "已选中",
+                modifier = Modifier.size(size * 0.62f),
+                tint = scheme.onPrimary,
+            )
+        }
+    }
+}
+
+/**
+ * 多选时的底部动作条：两颗胶囊。
+ *
+ * 压在底部导航栏上方 —— HyperOS 的相册多选也是把动作放在底栏，拇指够得着；
+ * 顶栏只留「全选 / 反选」与「完成」。
+ */
+@Composable
+private fun SelectionActionBar(
+    onSyncSelected: () -> Unit,
+    onRemoveSelected: () -> Unit,
+) {
+    val scheme = MiuixTheme.colorScheme
+    Surface(color = scheme.background) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = PageMargin, end = PageMargin, top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            DialogButton(
+                text = "同步所选",
+                onClick = onSyncSelected,
+                modifier = Modifier.weight(1f),
+                filled = true,
+            )
+            DialogButton(
+                text = "移出书架",
+                onClick = onRemoveSelected,
+                modifier = Modifier.weight(1f),
+                filled = false,
             )
         }
     }
@@ -1259,6 +1572,13 @@ private fun DialogButton(
         }
     }
 }
+
+/**
+ * 下拉刷新的四段提示：下拉可同步 / 松手后同步 / 同步中 / 同步完成。
+ *
+ * 位置固定（Miuix 按下拉、过阈值、刷新中、完成四个状态各取一条）。
+ */
+private val PULL_REFRESH_TEXTS = listOf("下拉可同步", "松手后同步", "同步中…", "同步完成")
 
 /** SAF 允许的类型：纯文本、EPUB、CBZ/ZIP 漫画，兜底给一个二进制流。 */
 private val IMPORT_MIME_TYPES = arrayOf(

@@ -44,6 +44,9 @@ private const val SPECIMEN_TWO =
  * 排版面板（HyperOS）：阅读方式 + 试样 + 正文 / 字体 / 底色 / 版面 / 自动滚动 / 翻页。
  * 所有改动即时生效，不做二次确认。
  *
+ * 「翻页」组的第一行是**屏幕亮度**：只改阅读器这个窗口，默认跟随系统，
+ * 用户一拖就变成本 App 的固定亮度（左边缘上下滑也是同一个值）。
+ *
  * 形态沿用澎湃 OS 设置页：小标题（SmallTitle）下面挂一张 16dp 圆角的白卡片，
  * 卡片里行与行之间一条左侧 16dp 起笔的发丝线；滑杆用 [FolioSliderRow]，
  * 开关用 [FolioSwitchRow]，分段控件用 [FolioSegmentedControl]。
@@ -64,6 +67,11 @@ fun ReaderStyleSheet(
     onTapToTurn: (Boolean) -> Unit,
     onVolumeKeysTurn: (Boolean) -> Unit,
     onReadingMode: (String) -> Unit,
+    /** 当前生效的窗口亮度（0.1–1.0）；跟随系统时就是系统的当前亮度。 */
+    brightness: Float,
+    /** 是否还在跟随系统亮度（用户没拖过滑杆）。 */
+    brightnessFollowing: Boolean,
+    onBrightness: (Float) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
@@ -217,6 +225,19 @@ fun ReaderStyleSheet(
             }
 
             StyleSection(title = "翻页") {
+                StyleSlider(
+                    title = "屏幕亮度",
+                    valueLabel = if (brightnessFollowing) {
+                        "跟随系统"
+                    } else {
+                        "${(brightness * 100).roundToInt()}%"
+                    },
+                    value = brightness.coerceIn(SettingsStore.BRIGHTNESS_MIN, 1f),
+                    onValueChange = onBrightness,
+                    minValue = SettingsStore.BRIGHTNESS_MIN,
+                    maxValue = 1f,
+                )
+                FolioCardDivider()
                 StyleSwitch(
                     title = "点两侧翻页",
                     summary = "左侧上一页 / 右侧下一页，中间切换工具栏",

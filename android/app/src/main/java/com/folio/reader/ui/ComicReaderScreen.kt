@@ -101,6 +101,9 @@ fun ComicReaderScreen(
     val book = comic.book
     val vertical = comic.direction != SettingsStore.COMIC_HORIZONTAL
     val needConnect = comic.error == CLOUD_NEED_CONNECT
+    // 和小说阅读器共用同一份亮度偏好：这里只改本窗口
+    val brightness = rememberReaderBrightness()
+    var adjustingBrightness by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(BrandInk)) {
         when {
@@ -151,7 +154,13 @@ fun ComicReaderScreen(
                     .fillMaxSize()
                     .pointerInput(book.id) {
                         detectTapGestures(onTap = { vm.toggleComicControls() })
-                    },
+                    }
+                    // 点按仍是显隐工具栏；只有左侧 1/4 的纵向拖动越过阈值才调亮度
+                    .readerBrightnessDrag(
+                        onStart = { adjustingBrightness = true },
+                        onDelta = brightness::nudge,
+                        onEnd = { adjustingBrightness = false },
+                    ),
             ) {
                 if (vertical) {
                     key(comic.chapterNo) {
@@ -164,6 +173,15 @@ fun ComicReaderScreen(
                 }
             }
         }
+
+        // 拖亮度时的圆形指示：压在图片上，只能用 ScrimBar + 白字
+        ReaderBrightnessHud(
+            active = adjustingBrightness,
+            level = brightness.level,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = ReaderHudHorizontalInset),
+        )
 
         // 顶栏：压暗圆角浮层（和小说阅读器同一套 HUD 形态）
         AnimatedVisibility(
