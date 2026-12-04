@@ -34,6 +34,9 @@ object FolioMotion {
     const val Instant = 150
     /** 入场、HUD 显隐。 */
     const val Normal = 200
+    const val SheetDampingRatio = 0.86f
+    const val SheetStiffness = 420f
+    const val SheetSnapStiffness = 500f
     /** 列表错开的间隔与上限：同屏最多 6 项依次出现。 */
     const val StaggerStep = 28
     const val StaggerMax = 6

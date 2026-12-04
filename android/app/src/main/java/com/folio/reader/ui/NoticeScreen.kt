@@ -25,7 +25,6 @@ import io.github.alexzhirkevich.cupertino.CupertinoIcon
 import io.github.alexzhirkevich.cupertino.CupertinoNavigationTitle
 import io.github.alexzhirkevich.cupertino.CupertinoScaffold
 import io.github.alexzhirkevich.cupertino.CupertinoText
-import io.github.alexzhirkevich.cupertino.CupertinoTopAppBar
 import io.github.alexzhirkevich.cupertino.ExperimentalCupertinoApi
 import io.github.alexzhirkevich.cupertino.icons.CupertinoIcons
 import io.github.alexzhirkevich.cupertino.icons.outlined.ArrowClockwise
@@ -50,19 +49,23 @@ fun NoticeScreen(session: SessionStore, onBack: () -> Unit) {
     val scheme = CupertinoTheme.colorScheme
     val context = LocalContext.current
 
-    CupertinoScaffold(
+    FolioPageScaffold(
+        title = "公告",
         modifier = Modifier.fillMaxSize(),
-        topBar = {
-            NoticeTopBar(
-                onBack = onBack,
-                loading = state.loading,
-                onRefresh = { session.refreshNotices() },
-            )
+        onBack = onBack,
+        actions = {
+            if (state.loading) {
+                Box(Modifier.size(MinTouchTarget), contentAlignment = Alignment.Center) {
+                    CupertinoActivityIndicator(size = 16.dp)
+                }
+            } else {
+                FolioNavIcon(
+                    icon = CupertinoIcons.Outlined.ArrowClockwise,
+                    description = "刷新公告",
+                    onClick = { session.refreshNotices() },
+                )
+            }
         },
-        containerColor = scheme.systemGroupedBackground,
-        appBarsBlurAlpha = FolioAppBarAlpha,
-        appBarsBlurRadius = FolioAppBarBlurRadius,
-        hasNavigationTitle = true,
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -81,20 +84,18 @@ fun NoticeScreen(session: SessionStore, onBack: () -> Unit) {
                 Reveal(index = 0) {
                     CupertinoSection(
                         style = SectionStyle.InsetGrouped,
-                        title = sectionLabel("全部公告"),
+                        title = { FolioSectionTitle("全部公告") },
                     ) {
                         if (state.notices.isEmpty()) {
                             NoticeItem(key = "notice-empty") {
-                                CupertinoText(
-                                    text = when {
-                                        state.loading -> "正在读取公告…"
-                                        state.error.isNotBlank() -> state.error
-                                        else -> "暂时没有公告，恢复网络后点右上角刷新"
-                                    },
-                                    modifier = Modifier.padding(vertical = 6.dp),
-                                    fontSize = 13.sp,
-                                    color = scheme.secondaryLabel,
-                                )
+                                when {
+                                    state.loading -> FolioLoadingRow(text = "正在读取公告…")
+                                    state.error.isNotBlank() -> FolioNotice(text = state.error, negative = true)
+                                    else -> FolioEmptyState(
+                                        title = "还没有公告",
+                                        message = "恢复网络后点右上角刷新",
+                                    )
+                                }
                             }
                         } else {
                             state.notices.forEach { notice ->
@@ -146,69 +147,9 @@ fun NoticeScreen(session: SessionStore, onBack: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalCupertinoApi::class)
-@Composable
-private fun NoticeTopBar(onBack: () -> Unit, loading: Boolean, onRefresh: () -> Unit) {
-    val scheme = CupertinoTheme.colorScheme
-    CupertinoTopAppBar(
-        title = { CupertinoText(text = "公告", maxLines = 1) },
-        colors = folioTopBarColors(),
-        navigationIcon = {
-            val source = remember { MutableInteractionSource() }
-            Box(
-                Modifier
-                    .padding(start = PageMargin)
-                    .pressScale(source, pressedScale = 0.92f)
-                    .size(42.dp)
-                    .clickable(interactionSource = source, indication = null, onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) {
-                CupertinoIcon(
-                    imageVector = CupertinoIcons.Outlined.ChevronBackward,
-                    contentDescription = "返回",
-                    modifier = Modifier.size(22.dp),
-                    tint = scheme.accent,
-                )
-            }
-        },
-        actions = {
-            if (loading) {
-                Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                    CupertinoActivityIndicator(size = 16.dp)
-                }
-            } else {
-                val source = remember { MutableInteractionSource() }
-                Box(
-                    Modifier
-                        .pressScale(source, pressedScale = 0.88f)
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .clickable(interactionSource = source, indication = null, onClick = onRefresh),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CupertinoIcon(
-                        imageVector = CupertinoIcons.Outlined.ArrowClockwise,
-                        contentDescription = "刷新公告",
-                        modifier = Modifier.size(21.dp),
-                        tint = scheme.accent,
-                    )
-                }
-            }
-        },
-    )
-}
-
 /** Section 里的整行；和设置页的私有 Item 同构，只是这份只在公告页用。 */
 @OptIn(ExperimentalCupertinoApi::class)
 @Composable
 private fun SectionScope.NoticeItem(key: String, content: @Composable () -> Unit) {
     SectionItem(title = content)
-}
-
-private fun sectionLabel(text: String): @Composable () -> Unit = {
-    CupertinoText(
-        text = text,
-        fontSize = 13.sp,
-        color = CupertinoTheme.colorScheme.secondaryLabel,
-    )
 }

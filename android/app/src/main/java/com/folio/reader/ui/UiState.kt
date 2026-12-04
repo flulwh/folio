@@ -43,6 +43,9 @@ enum class BookBadge(val label: String) {
 
     /** 上次失败，可重试。 */
     FAILED("同步失败"),
+
+    /** 安卓独立书源，只在本机按需抓取。 */
+    SOURCE("已不支持"),
 }
 
 /**
@@ -113,7 +116,7 @@ data class ShelfUiState(
     val showBanner: Boolean get() = !online && !bannerDismissed
 
     /** 这本书现在能不能打开：本机有正文，或桌面端在。 */
-    fun readable(book: Book): Boolean = book.hasLocalFile || online
+    fun readable(book: Book): Boolean = !book.isSourceBook && (book.hasLocalFile || online)
 
     /** 这本书的同步状态（以 sync-state.json 为准，回落到书本身字段）。 */
     fun stateOf(book: Book): SyncState = syncStates[book.id]?.state ?: book.syncState
@@ -127,6 +130,7 @@ data class ShelfUiState(
 
     /** 来源小标：本机 / 桌面端 / 云端 / 云端 · 漫画 / EPUB。 */
     fun sourceLabelOf(book: Book): String = when {
+        book.isSourceBook -> "历史书源 · 已不支持"
         book.isEpub -> "EPUB"
         book.isCloud && book.isComic -> "云端 · 漫画"
         book.isCloud -> "云端"
@@ -136,6 +140,7 @@ data class ShelfUiState(
 
     /** 角标判定。顺序很重要：先判「能不能读」，再判同步细节。 */
     fun badgeOf(book: Book): BookBadge = when {
+        book.isSourceBook -> BookBadge.SOURCE
         book.isCloud -> if (online) BookBadge.NONE else BookBadge.NEED_CONNECT
         stateOf(book) == SyncState.CONTENT_MISMATCH -> BookBadge.MISMATCH
         stateOf(book) == SyncState.TRANSFERRING -> BookBadge.TRANSFERRING
@@ -187,10 +192,11 @@ data class ShelfUiState(
                     FILTER_LOCAL -> book.hasLocalFile
                     FILTER_DESKTOP -> book.origin == Origin.DESKTOP
                     FILTER_CLOUD -> book.isCloud
+                    FILTER_SOURCE -> book.isSourceBook
                     FILTER_READING -> progress.containsKey(book.id)
                     else -> true
                 }
-                val matchAvailability = !(hideRemoteWhenOffline && !online && !book.hasLocalFile)
+                val matchAvailability = book.isSourceBook || !(hideRemoteWhenOffline && !online && !book.hasLocalFile)
                 matchKeyword && matchFilter && matchAvailability
                 // 同一本书在同一个分区里只能出现一次：books.json 若因迁移/并发写留下重复 id，
                 // LazyColumn 的 item key 也会撞，这里先按 id 去重再下游用。
@@ -210,10 +216,10 @@ data class ShelfUiState(
     val sections: List<ShelfSection>
         get() {
             val visible = visibleBooks
-            val list = ArrayList<ShelfSection>(3)
+            val list = ArrayList<ShelfSection>(4)
             // 继续阅读：最近在读的 1–3 本，按 lastReadAt。
             val reading = visible
-                .filter { progress.containsKey(it.id) }
+                .filter { !it.isSourceBook && progress.containsKey(it.id) }
                 .sortedByDescending { progress[it.id]?.updatedAt ?: 0L }
                 .take(3)
             if (reading.isNotEmpty()) list.add(ShelfSection("continue", "继续阅读", reading))
@@ -221,6 +227,11 @@ data class ShelfUiState(
             val local = visible.filter { it.origin == Origin.LOCAL && it.hasLocalFile }
             if (local.isNotEmpty()) {
                 list.add(ShelfSection("local", "本机书（${local.size}）", local))
+            }
+            // 独立书源：元数据在本机，正文按需联网，不参与桌面同步。
+            val sources = visible.filter { it.isSourceBook }
+            if (sources.isNotEmpty()) {
+                list.add(ShelfSection("sources", "历史书源（${sources.size}）", sources))
             }
             // 桌面端书：从桌面端清单来的（含云端小说与漫画）。
             val desktop = visible.filter { it.origin == Origin.DESKTOP }
@@ -239,6 +250,7 @@ data class ShelfUiState(
         const val FILTER_LOCAL = "local"
         const val FILTER_DESKTOP = "desktop"
         const val FILTER_CLOUD = "cloud"
+        const val FILTER_SOURCE = "source"
         const val FILTER_READING = "reading"
 
         /** 筛选条目的展示顺序与文案。 */
@@ -247,6 +259,7 @@ data class ShelfUiState(
             FILTER_LOCAL to "本机",
             FILTER_DESKTOP to "桌面端",
             FILTER_CLOUD to "云端",
+            FILTER_SOURCE to "历史书源",
             FILTER_READING to "在读",
         )
     }
@@ -317,10 +330,12 @@ data class ReaderUiState(
     val charPrefix: IntArray = IntArray(0),
 ) {
     val isCloud: Boolean get() = book?.isCloud == true
+    val isSourceBook: Boolean get() = book?.isSourceBook == true
+    val isStreamed: Boolean get() = isCloud || isSourceBook
     val totalParagraphs: Int get() = paragraphs.size
 
-    /** 章节总数：本地书按正则切出来的章，云端书按目录。 */
-    val chapterCount: Int get() = if (isCloud) toc.size else chapters.size
+    /** 章节总数：本机书按正则切出来的章，在线书按远端目录。 */
+    val chapterCount: Int get() = if (isStreamed) toc.size else chapters.size
 
     /** 能不能上一章 / 下一章。 */
     val hasPrevChapter: Boolean get() = chapterIndex > 0
@@ -339,7 +354,7 @@ data class ReaderUiState(
 
     /** 本章剩余阅读时间（分钟）。云端书只有当前章在内存，按当前章算。 */
     fun chapterMinutesLeft(paraIndex: Int, charsPerMinute: Int = 420): Int {
-        val end = if (isCloud) paragraphs.size else chapters.getOrNull(chapterIndex + 1)?.paraIndex
+        val end = if (isStreamed) paragraphs.size else chapters.getOrNull(chapterIndex + 1)?.paraIndex
         val endIndex = end ?: paragraphs.size
         val left = (charsBefore(endIndex) - charsBefore(paraIndex)).coerceAtLeast(0)
         return ((left + charsPerMinute - 1) / charsPerMinute).coerceAtLeast(if (left == 0) 0 else 1)
@@ -376,6 +391,8 @@ data class ComicUiState(
     val total: Int = 0,
     /** 当前页（0 基）。 */
     val page: Int = 0,
+    /** 书源漫画当前话的图片地址；桌面与 CBZ 漫画为空。 */
+    val images: List<String> = emptyList(),
     val loading: Boolean = false,
     /** 话级错误（拿不到目录 / 拿不到页数）。 */
     val error: String? = null,

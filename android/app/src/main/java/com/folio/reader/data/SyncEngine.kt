@@ -60,6 +60,10 @@ object SyncDiff {
         val localByHash = LinkedHashMap<String, LocalBook>()
         val localExcluded = ArrayList<LocalBook>()
         for (book in local) {
+            if (book.isSourceBook) {
+                localExcluded.add(book)
+                continue
+            }
             val hash = book.contentHash
             if (!book.hasLocalFile || hash.isNullOrBlank()) continue
             if (hash.length != 40) continue
@@ -518,7 +522,7 @@ class SyncEngine(
         try {
             val local = books.read()
             val built = SnapshotBuilder.build(
-                books = local,
+                books = local.filterNot { it.isSourceBook },
                 storageTotal = files.root().totalSpace,
                 storageFree = files.freeBytes(),
                 booksBytes = local.filter { it.hasLocalFile }.sumOf { files.sizeOfBook(it.id, it.format) },
@@ -822,6 +826,9 @@ class SyncEngine(
                 remoteKind = BookKind.CLOUD,
                 remoteId = book.remoteId ?: book.id,
                 hasLocalFile = false,
+                sourceId = null,
+                sourceBookUrl = null,
+                sourceName = null,
                 // 以下四项桌面端不知道，也没有资格覆盖
                 addedAt = old?.addedAt ?: book.addedAt,
                 lastReadAt = old?.lastReadAt ?: 0L,
@@ -841,6 +848,7 @@ class SyncEngine(
     }
 
     private fun excludedReason(book: LocalBook): String = when {
+        book.isSourceBook -> "书源书由安卓本机按需抓取，不参与桌面同步"
         book.isCloud -> "云端书只能连桌面端在线读"
         book.size > LocalBook.MAX_SYNC_BYTES ->
             "这本 ${formatMb(book.size)}，超过 30MB 上限，只能在本机读"

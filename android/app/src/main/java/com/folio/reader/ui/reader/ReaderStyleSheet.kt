@@ -28,10 +28,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.folio.reader.data.SettingsStore
+import com.folio.reader.ui.FolioPaletteSelector
+import com.folio.reader.ui.FolioSectionTitle
+import com.folio.reader.ui.FolioSegmentedControl
 import com.folio.reader.ui.FolioSheet
+import com.folio.reader.ui.FolioSliderItem
+import com.folio.reader.ui.FolioSwitchItem
 import com.folio.reader.ui.FontFamilies
-import com.folio.reader.ui.READING_PALETTES
-import com.folio.reader.ui.ReadingPalette
 import com.folio.reader.ui.SettingsUiState
 import io.github.alexzhirkevich.cupertino.CupertinoSegmentedControl
 import io.github.alexzhirkevich.cupertino.CupertinoSegmentedControlTab
@@ -181,19 +184,10 @@ fun ReaderStyleSheet(
 
             StyleSection(title = "底色") {
                 SectionItem(title = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        READING_PALETTES.forEach { preset ->
-                            PaletteSwatch(
-                                palette = preset,
-                                selected = state.themePreset == preset.id,
-                                onSelect = onThemePreset,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
+                    FolioPaletteSelector(
+                        selectedId = state.themePreset,
+                        onSelect = onThemePreset,
+                    )
                 })
             }
 
@@ -253,13 +247,7 @@ private fun StyleSection(
 ) {
     CupertinoSection(
         style = SectionStyle.InsetGrouped,
-        title = {
-            CupertinoText(
-                text = title,
-                fontSize = 12.sp,
-                color = CupertinoTheme.colorScheme.secondaryLabel,
-            )
-        },
+        title = { FolioSectionTitle(title) },
         content = content,
     )
 }
@@ -274,26 +262,14 @@ private fun io.github.alexzhirkevich.cupertino.section.SectionScope.SliderRow(
     minValue: Float,
     maxValue: Float,
 ) {
-    val scheme = CupertinoTheme.colorScheme
-    SectionItem(title = {
-        Column(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CupertinoText(
-                    text = title,
-                    modifier = Modifier.weight(1f),
-                    fontSize = 14.5.sp,
-                    color = scheme.label,
-                )
-                CupertinoText(text = valueLabel, fontSize = 13.sp, color = scheme.secondaryLabel)
-            }
-            CupertinoSlider(
-                value = value,
-                onValueChange = onValueChange,
-                valueRange = minValue..maxValue,
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            )
-        }
-    })
+    FolioSliderItem(
+        title = title,
+        valueLabel = valueLabel,
+        value = value,
+        onValueChange = onValueChange,
+        minValue = minValue,
+        maxValue = maxValue,
+    )
 }
 
 @OptIn(ExperimentalCupertinoApi::class)
@@ -304,20 +280,11 @@ private fun io.github.alexzhirkevich.cupertino.section.SectionScope.SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     summary: String? = null,
 ) {
-    val scheme = CupertinoTheme.colorScheme
-    SectionItem(
-        trailingContent = {
-            CupertinoSwitch(checked = checked, onCheckedChange = onCheckedChange)
-        },
-        title = {
-            Column {
-                CupertinoText(text = title, fontSize = 15.sp, color = scheme.label)
-                if (summary != null) {
-                    Spacer(Modifier.height(2.dp))
-                    CupertinoText(text = summary, fontSize = 12.5.sp, color = scheme.secondaryLabel)
-                }
-            }
-        },
+    FolioSwitchItem(
+        title = title,
+        summary = summary,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
     )
 }
 
@@ -327,65 +294,9 @@ private fun Segmented(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
 ) {
-    CupertinoSegmentedControl(
-        selectedTabIndex = selectedIndex,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        options.forEachIndexed { index, label ->
-            CupertinoSegmentedControlTab(
-                onClick = { onSelect(index) },
-                isSelected = index == selectedIndex,
-            ) {
-                CupertinoText(text = label, fontSize = 13.5.sp)
-            }
-        }
-    }
-}
-
-/** 纸色样本：圆角方块，选中时用强调色描边 + 中央小点。 */
-@Composable
-private fun PaletteSwatch(
-    palette: ReadingPalette,
-    selected: Boolean,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = CupertinoTheme.colorScheme
-    Column(
-        modifier = modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            onClick = { onSelect(palette.id) },
-        ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(palette.bg)
-                .border(
-                    width = 2.dp,
-                    color = if (selected) scheme.accent else scheme.separator,
-                    shape = RoundedCornerShape(12.dp),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) {
-                Box(
-                    Modifier
-                        .size(7.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(scheme.accent)
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        CupertinoText(
-            text = palette.label,
-            fontSize = 11.sp,
-            color = if (selected) scheme.accent else scheme.secondaryLabel,
-            maxLines = 1,
-        )
-    }
+    FolioSegmentedControl(
+        options = options,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+    )
 }

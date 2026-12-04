@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -83,7 +84,6 @@ import io.github.alexzhirkevich.cupertino.CupertinoNavigationTitle
 import io.github.alexzhirkevich.cupertino.CupertinoScaffold
 import io.github.alexzhirkevich.cupertino.CupertinoSearchTextField
 import io.github.alexzhirkevich.cupertino.CupertinoText
-import io.github.alexzhirkevich.cupertino.CupertinoTopAppBar
 import io.github.alexzhirkevich.cupertino.ExperimentalCupertinoApi
 import io.github.alexzhirkevich.cupertino.icons.CupertinoIcons
 import io.github.alexzhirkevich.cupertino.icons.outlined.ArrowClockwise
@@ -98,6 +98,22 @@ import io.github.alexzhirkevich.cupertino.MenuAction
 import io.github.alexzhirkevich.cupertino.theme.CupertinoTheme
 import java.util.Locale
 import kotlin.math.absoluteValue
+
+@OptIn(ExperimentalCupertinoApi::class)
+@Composable
+private fun ShelfDiscover(
+    session: com.folio.reader.ui.session.SessionStore,
+    onManage: () -> Unit,
+    onOpenBook: (Book) -> Unit,
+) {
+    FolioGroupCard {
+        Column(Modifier.padding(RowInset)) {
+            DownloadCatalog(session, compact = true, onExpand = onManage, onOpenBook = onOpenBook)
+        }
+    }
+}
+
+
 
 /**
  * 书架。
@@ -117,6 +133,7 @@ fun ShelfScreen(
     onOpenBook: (Book) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSyncStatus: () -> Unit,
+    onOpenSources: () -> Unit,
     onOpenNotices: () -> Unit,
     bottomBar: @Composable () -> Unit = {},
 ) {
@@ -155,7 +172,7 @@ fun ShelfScreen(
 
     // 封面墙里翻到新导入的书：先按「大标题 + 头部区 + 分区标题 + 每本一格」换算成网格下标。
     // 头部区（统计 / 搜索 / 筛选 / 横幅 / 导入）合成了一整块，只占一格。
-    val headerItems = 2
+    val headerItems = 3
     LaunchedEffect(state.highlightId, sections) {
         val id = state.highlightId ?: return@LaunchedEffect
         var index = headerItems + if (sections.any { it.key == "continue" }) 1 else 0
@@ -176,10 +193,13 @@ fun ShelfScreen(
 
     val importAction = { importLauncher.launch(IMPORT_MIME_TYPES) }
 
-    CupertinoScaffold(
+    FolioPageScaffold(
+        title = "书架",
         modifier = Modifier.fillMaxSize(),
-        topBar = {
-            ShelfTopBar(
+        bottomBar = bottomBar,
+        contentMaxWidth = LibraryContentMaxWidth,
+        actions = {
+            ShelfTopBarActions(
                 state = state,
                 searchOpen = searchOpen,
                 hasUnreadNotices = notices.unreadCount > 0,
@@ -189,12 +209,6 @@ fun ShelfScreen(
                 onOpenNotices = onOpenNotices,
             )
         },
-        bottomBar = bottomBar,
-        containerColor = scheme.systemGroupedBackground,
-        appBarsBlurAlpha = FolioAppBarAlpha,
-        appBarsBlurRadius = FolioAppBarBlurRadius,
-        // 首屏是大标题「书架」，滚动到顶栏下时自动换成顶栏里的小标题（iOS 11 行为）。
-        hasNavigationTitle = true,
     ) { padding ->
         // 列数跟着可用宽度走：手机 3 列、横屏 4–5 列、平板 6 列。
         // 固定 3 列在平板上会把封面拉到 200dp 以上，一屏只剩 6 本。
@@ -237,6 +251,10 @@ fun ShelfScreen(
                     )
                 }
 
+                item(key = "shelf-discover", span = { GridItemSpan(maxLineSpan) }) {
+                    ShelfDiscover(vm, onOpenSources, onOpenBook)
+                }
+
                 if (sections.isEmpty()) {
                     item(key = "shelf-empty", span = { GridItemSpan(maxLineSpan) }) {
                         // 固定高度而不是 heightIn：网格项的最大高度是无穷大，
@@ -271,6 +289,8 @@ fun ShelfScreen(
                                 SectionLabel(
                                     title = section.title.substringBefore("（"),
                                     count = section.books.size,
+                                    action = null,
+                                    onAction = onOpenSources,
                                 )
                             }
                             itemsIndexed(
@@ -464,6 +484,8 @@ private fun ShelfHeader(
     }
 }
 
+
+
 /* ---------------- 顶栏 ---------------- */
 
 /**
@@ -472,9 +494,8 @@ private fun ShelfHeader(
  * iOS 11 的形态是「内容顶部一行 34sp 大标题 + 顶栏里一颗小标题」：
  * 上滑时大标题被顶栏裁掉，小标题淡入，栏底从透明变成毛玻璃。
  */
-@OptIn(ExperimentalCupertinoApi::class)
 @Composable
-private fun ShelfTopBar(
+private fun ShelfTopBarActions(
     state: ShelfUiState,
     searchOpen: Boolean,
     hasUnreadNotices: Boolean,
@@ -483,33 +504,25 @@ private fun ShelfTopBar(
     onSync: () -> Unit,
     onOpenNotices: () -> Unit,
 ) {
-    CupertinoTopAppBar(
-        title = {
-            CupertinoText(text = "书架", maxLines = 1)
-        },
-        colors = folioTopBarColors(),
-        actions = {
-            NavIcon(
-                icon = CupertinoIcons.Outlined.BellBadge,
-                description = if (hasUnreadNotices) "公告（有未读）" else "公告",
-                onClick = onOpenNotices,
-                showDot = hasUnreadNotices,
-            )
-            NavIcon(
-                icon = CupertinoIcons.Outlined.MagnifyingGlass,
-                description = if (searchOpen) "关闭搜索" else "搜索",
-                onClick = onToggleSearch,
-            )
-            NavIcon(CupertinoIcons.Outlined.Plus, "导入书籍", onImport)
-            if (state.syncing) {
-                Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                    CupertinoActivityIndicator(size = 16.dp)
-                }
-            } else {
-                NavIcon(CupertinoIcons.Outlined.ArrowClockwise, "同步", onSync)
-            }
-        },
+    NavIcon(
+        icon = CupertinoIcons.Outlined.BellBadge,
+        description = if (hasUnreadNotices) "公告（有未读）" else "公告",
+        onClick = onOpenNotices,
+        showDot = hasUnreadNotices,
     )
+    NavIcon(
+        icon = CupertinoIcons.Outlined.MagnifyingGlass,
+        description = if (searchOpen) "关闭搜索" else "搜索",
+        onClick = onToggleSearch,
+    )
+    NavIcon(CupertinoIcons.Outlined.Plus, "导入书籍", onImport)
+    if (state.syncing) {
+        Box(Modifier.size(MinTouchTarget), contentAlignment = Alignment.Center) {
+            CupertinoActivityIndicator(size = 16.dp)
+        }
+    } else {
+        NavIcon(CupertinoIcons.Outlined.ArrowClockwise, "同步", onSync)
+    }
 }
 
 /**
@@ -539,7 +552,8 @@ private fun ShelfStats(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .heightIn(min = MinTouchTarget)
+            .clip(RoundedCornerShape(GroupRadius))
             .clickable(onClick = onOpenSyncStatus)
             .padding(vertical = 2.dp),
     ) {
@@ -560,7 +574,6 @@ private fun ShelfStats(
     }
 }
 
-/** 导航栏动作按钮：44dp 触控区、21dp 图标、systemBlue 着色。 */
 @Composable
 private fun NavIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -568,37 +581,12 @@ private fun NavIcon(
     onClick: () -> Unit,
     showDot: Boolean = false,
 ) {
-    val scheme = CupertinoTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .pressScale(source, pressedScale = 0.88f)
-            .size(42.dp)
-            .clip(CircleShape)
-            .clickable(
-                interactionSource = source,
-                indication = null,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        CupertinoIcon(
-            imageVector = icon,
-            contentDescription = description,
-            modifier = Modifier.size(21.dp),
-            tint = scheme.accent,
-        )
-        if (showDot) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 9.dp, end = 9.dp)
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(scheme.accent),
-            )
-        }
-    }
+    FolioNavIcon(
+        icon = icon,
+        description = description,
+        onClick = onClick,
+        showDot = showDot,
+    )
 }
 
 private fun mbOf(bytes: Long): String =
@@ -635,18 +623,10 @@ private fun OfflineBanner(onConnect: () -> Unit, onDismiss: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        CupertinoText(
-            text = "去连接",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            color = scheme.accent,
-            modifier = Modifier
-                .clickable(onClick = onConnect)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-        )
+        FolioTextAction(text = "去连接", onClick = onConnect)
         Box(
             Modifier
-                .size(28.dp)
+                .size(MinTouchTarget)
                 .clip(CircleShape)
                 .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center,
@@ -719,7 +699,7 @@ private fun NoticeBanner(
         }
         Box(
             Modifier
-                .size(28.dp)
+                .size(MinTouchTarget)
                 .clip(CircleShape)
                 .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center,
@@ -748,8 +728,6 @@ private fun FilterChips(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = CupertinoTheme.colorScheme
-    val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -757,25 +735,11 @@ private fun FilterChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ShelfUiState.FILTERS.forEach { (key, label) ->
-            val on = key == selected
-            Box(
-                modifier = Modifier
-                    .height(32.dp)
-                    .clip(shape)
-                    .background(if (on) scheme.accent else scheme.secondarySystemGroupedBackground)
-                    .border(1.dp, if (on) Color.Transparent else scheme.separator, shape)
-                    .clickable { onSelect(key) }
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CupertinoText(
-                    text = label,
-                    fontSize = 12.5.sp,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (on) BrandPaper else scheme.label,
-                    maxLines = 1,
-                )
-            }
+            FolioFilterChip(
+                label = label,
+                selected = key == selected,
+                onClick = { onSelect(key) },
+            )
         }
     }
 }
@@ -803,90 +767,39 @@ private fun ImportStrip(label: String) {
 
 /* ---------------- 分区标题 ---------------- */
 
-/** 分组标题：iOS 分组头，13sp 次要灰，没有分隔线。上方的间距由网格行距提供。 */
 @Composable
-private fun SectionLabel(title: String, count: Int) {
-    val scheme = CupertinoTheme.colorScheme
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CupertinoText(
-            text = title,
-            modifier = Modifier.weight(1f),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = scheme.secondaryLabel,
-            maxLines = 1,
-        )
-        CupertinoText(
-            text = "$count 本",
-            fontSize = 13.sp,
-            color = scheme.secondaryLabel,
-            maxLines = 1,
-        )
-    }
+private fun SectionLabel(title: String, count: Int, action: String? = null, onAction: () -> Unit = {}) {
+    FolioSectionHeader(
+        text = title,
+        trailing = "$count 本",
+        topGap = 0.dp,
+        action = action,
+        onAction = onAction,
+    )
 }
 
 /* ---------------- 空状态 ---------------- */
 
 @Composable
 private fun EmptyShelf(hasBooks: Boolean, onImport: () -> Unit, onConnect: () -> Unit) {
-    val scheme = CupertinoTheme.colorScheme
     Column(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 32.dp)
-            .padding(bottom = 60.dp),
+        Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier
-                .size(96.dp)
-                .clip(CircleShape)
-                .background(scheme.secondarySystemFill),
-            contentAlignment = Alignment.Center,
-        ) {
-            CupertinoIcon(
-                CupertinoIcons.Outlined.Book,
-                null,
-                Modifier.size(38.dp),
-                tint = scheme.secondaryLabel,
-            )
-        }
-        Spacer(Modifier.height(22.dp))
-        CupertinoText(
-            text = if (hasBooks) "没有符合条件的书" else "书架是空的",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = scheme.label,
-        )
-        Spacer(Modifier.height(8.dp))
-        CupertinoText(
-            text = if (hasBooks) {
+        FolioEmptyState(
+            title = if (hasBooks) "没有符合条件的书" else "书架是空的",
+            message = if (hasBooks) {
                 "换个筛选条件，或清掉搜索词再看看。"
             } else {
-                "从手机里导入 TXT，或连接桌面端把书架搬过来。"
+                "导入 TXT，或点上方的书籍下载下载想读的书。"
             },
-            fontSize = 12.5.sp,
-            color = scheme.secondaryLabel,
+            icon = CupertinoIcons.Outlined.Book,
+            actionLabel = if (hasBooks) null else "从文件导入 TXT",
+            onAction = onImport,
         )
-        Spacer(Modifier.height(26.dp))
-        CupertinoButton(
-            onClick = onImport,
-            modifier = Modifier.width(200.dp),
-            colors = CupertinoButtonDefaults.filledButtonColors(),
-        ) {
-            CupertinoText(text = "从文件导入 TXT", fontSize = 14.sp)
-        }
-        Spacer(Modifier.height(6.dp))
-        CupertinoButton(
-            onClick = onConnect,
-            modifier = Modifier.width(200.dp),
-            colors = CupertinoButtonDefaults.plainButtonColors(),
-        ) {
-            CupertinoText(text = "连接桌面端", fontSize = 14.sp)
+        if (!hasBooks) {
+            FolioTextAction(text = "连接桌面端", onClick = onConnect)
         }
     }
 }
@@ -921,7 +834,7 @@ private fun ContinueCard(
             book = book,
             dimmed = false,
             modifier = Modifier.width(62.dp).aspectRatio(0.68f),
-            radius = 8.dp,
+            radius = GroupRadius,
             initialSize = 24.sp,
         )
         Spacer(Modifier.width(14.dp))
@@ -968,7 +881,7 @@ private fun ContinueCard(
                 Spacer(Modifier.width(10.dp))
                 CupertinoText(
                     text = summary.percentText.ifBlank { "已开始" },
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = scheme.accent,
                     maxLines = 1,
                 )
@@ -1044,7 +957,7 @@ private fun BookCell(
                     Spacer(Modifier.width(4.dp))
                     CupertinoText(
                         text = badgeLabel(badge, transferPercent),
-                        fontSize = 9.sp,
+                        fontSize = 10.sp,
                         color = badgeColor(badge),
                         maxLines = 1,
                     )
@@ -1059,7 +972,7 @@ private fun BookCell(
                         .clip(RoundedCornerShape(6.dp))
                         .background(Color.Black.copy(alpha = 0.46f))
                         .padding(horizontal = 5.dp, vertical = 2.dp),
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     color = Color.White,
                     maxLines = 1,
                 )
@@ -1096,13 +1009,13 @@ private fun BookCell(
                         expanded = true,
                         onDismissRequest = onToggleMenu,
                     ) {
-                        if (!book.isCloud && !book.hasLocalFile) {
+                        if (!book.isCloud && !book.isSourceBook && !book.hasLocalFile) {
                             MenuAction(onClick = onDownload) { CupertinoText("下载到手机", fontSize = 14.sp) }
                         }
                         if (book.hasLocalFile) {
                             MenuAction(onClick = onDeleteLocal) { CupertinoText("删除本机副本", fontSize = 14.sp) }
                         }
-                        if (book.origin == Origin.DESKTOP) {
+                        if (book.origin == Origin.DESKTOP || book.isSourceBook) {
                             MenuAction(onClick = onRemoveFromShelf) { CupertinoText("从手机书架移除", fontSize = 14.sp) }
                         }
                         MenuAction(onClick = onSyncStatus) { CupertinoText("查看同步状态", fontSize = 14.sp) }
@@ -1134,10 +1047,10 @@ private fun BookCell(
             CupertinoText(
                 text = when {
                     summary.read -> summary.percentText
-                    !readable -> "未下载"
+                    !readable -> if (book.isSourceBook) "已不支持" else "未下载"
                     else -> "未读"
                 },
-                fontSize = 9.5.sp,
+                fontSize = 10.sp,
                 color = scheme.secondaryLabel,
                 maxLines = 1,
             )
@@ -1183,6 +1096,7 @@ private fun badgeColor(badge: BookBadge): Color {
     return when (badge) {
         BookBadge.MISMATCH, BookBadge.FAILED -> BrandNegative
         BookBadge.TRANSFERRING -> scheme.accent
+        BookBadge.SOURCE -> scheme.accent
         BookBadge.NOT_SYNCED, BookBadge.NEED_CONNECT, BookBadge.LOCAL_ONLY -> scheme.secondaryLabel
         BookBadge.NONE -> scheme.secondaryLabel
     }
@@ -1210,11 +1124,12 @@ private fun CoverArt(
     val shape = remember(radius) { RoundedCornerShape(radius) }
     val context = LocalContext.current
     val request = remember(book.cover, book.id) {
-        ImageRequest.Builder(context).data(CoverImage.of(book)).build()
+        val remoteCover = book.cover?.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }
+        ImageRequest.Builder(context).data(remoteCover ?: CoverImage.of(book)).build()
     }
     Box(
         modifier
-            .shadow(elevation = if (dimmed) 0.dp else 3.dp, shape = shape, clip = false)
+            .shadow(elevation = if (dimmed) 0.dp else CoverElevation, shape = shape, clip = false)
             .clip(shape)
             .background(Brush.verticalGradient(listOf(paperTop, paperBottom)))
             .border(0.5.dp, Color.Black.copy(alpha = 0.06f), shape)
@@ -1263,11 +1178,11 @@ private fun Snack(text: String, onDismiss: () -> Unit) {
                 text = text,
                 modifier = Modifier
                     .padding(bottom = 24.dp, start = 24.dp, end = 24.dp)
-                    .shadow(10.dp, RoundedCornerShape(14.dp))
-                    .clip(RoundedCornerShape(14.dp))
+                    .shadow(HudElevation, RoundedCornerShape(HudRadius))
+                    .clip(RoundedCornerShape(HudRadius))
                     .background(scheme.label.copy(alpha = 0.94f))
                     .padding(horizontal = 16.dp, vertical = 11.dp),
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 color = scheme.secondarySystemGroupedBackground,
             )
         }
@@ -1283,27 +1198,37 @@ private fun ConfirmSheet(
     onConfirm: () -> Unit,
 ) {
     val scheme = CupertinoTheme.colorScheme
-    FolioSheet(onDismiss = onCancel) {
-        Column(Modifier.padding(horizontal = 20.dp)) {
+    FolioSheet(onDismiss = onCancel, contentMaxWidth = DialogContentMaxWidth) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = SheetPadding)) {
             Spacer(Modifier.height(6.dp))
-            CupertinoText(text = title, fontSize = 19.sp, fontWeight = FontWeight.Medium, color = scheme.label)
-            Spacer(Modifier.height(8.dp))
-            CupertinoText(text = summary, fontSize = 13.sp, color = scheme.secondaryLabel)
+            CupertinoText(
+                text = title,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.label,
+            )
+            Spacer(Modifier.height(LabelGap))
+            CupertinoText(
+                text = summary,
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+                color = scheme.secondaryLabel,
+            )
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CupertinoButton(
                     onClick = onCancel,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).heightIn(min = MinTouchTarget),
                     colors = CupertinoButtonDefaults.grayButtonColors(),
                 ) {
-                    CupertinoText(text = "取消", fontSize = 14.sp)
+                    CupertinoText(text = "取消", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 }
                 CupertinoButton(
                     onClick = onConfirm,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).heightIn(min = MinTouchTarget),
                     colors = CupertinoButtonDefaults.filledButtonColors(),
                 ) {
-                    CupertinoText(text = confirmText, fontSize = 14.sp)
+                    CupertinoText(text = confirmText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

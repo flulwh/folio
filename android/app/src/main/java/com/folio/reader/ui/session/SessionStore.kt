@@ -15,6 +15,7 @@ import com.folio.reader.core.ProgressEntry
 import com.folio.reader.core.ProgressMerger
 import com.folio.reader.core.ReaderMark
 import com.folio.reader.core.SearchHit
+import com.folio.reader.core.SyncState
 import com.folio.reader.core.TextParser
 import com.folio.reader.core.TextSearch
 import com.folio.reader.core.TocChapter
@@ -43,10 +44,14 @@ import com.folio.reader.ui.ShelfUiState
 import com.folio.reader.ui.UpdateUiState
 import android.view.KeyEvent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import org.readium.r2.shared.publication.Locator
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -78,6 +83,7 @@ class SessionStore(private val app: Application) {
     private val syncState = container.syncState
     private val files = container.files
     private val localComics = com.folio.reader.data.LocalComicStore(container.files)
+    val downloads = DownloadSession(scope, container.importer, container.books, ::reloadLocal)
     private val importer = container.importer
     private val cloud = container.cloud
     private val connection = container.connection
@@ -179,6 +185,11 @@ class SessionStore(private val app: Application) {
     private var persistJob: Job? = null
     private var pushJob: Job? = null
     private var comicProgressJob: Job? = null
+    private var readerLoadJob: Job? = null
+    private var readerPrefetchJob: Job? = null
+    private var readerGeneration = 0L
+    private var comicLoadJob: Job? = null
+    private var comicGeneration = 0L
 
     /** 发现请求的序号：自增即取消上一次（一次性广播 + 5 秒窗口）。 */
     private var discoverSeq = 0
@@ -505,23 +516,30 @@ class SessionStore(private val app: Application) {
             openComic(book)
             return
         }
+        val generation = ++readerGeneration
+        readerLoadJob?.cancel()
+        readerPrefetchJob?.cancel()
         _pageTurn.value = PageTurn()
         _reader.value = ReaderUiState(book = book, loading = true)
-        scope.launch {
+        readerLoadJob = scope.launch {
             books.touchRead(book.id)
-            if (book.isCloud) {
-                openCloudBook(book)
-            } else {
-                openLocalBook(book)
+            if (!isReaderCurrent(book, generation)) return@launch
+            when {
+                book.isSourceBook -> _reader.update { it.copy(loading = false, error = "历史书源已不支持，请通过书籍下载导入 TXT") }
+                book.isCloud -> openCloudBook(book, generation)
+                else -> openLocalBook(book, generation)
             }
-            // 打开就顺手对齐一次痕迹：刚在桌面端划的线，进书就能看到
-            scheduleMarksSync()
+            if (isReaderCurrent(book, generation) && !book.isSourceBook) scheduleMarksSync()
         }
     }
 
+    private fun isReaderCurrent(book: Book, generation: Long): Boolean =
+        readerGeneration == generation && _reader.value.book?.id == book.id
+
     /** 本机书：正文就在 `books/<id>.txt`，断网也能读。 */
-    private suspend fun openLocalBook(book: Book) {
+    private suspend fun openLocalBook(book: Book, generation: Long) {
         val text = withContext(Dispatchers.IO) { files.readText(book.id) }
+        if (!isReaderCurrent(book, generation)) return
         if (text.isNullOrBlank()) {
             _reader.value = ReaderUiState(
                 book = book,
@@ -531,7 +549,9 @@ class SessionStore(private val app: Application) {
         }
         // 解析几 MB 正文是纯 CPU 活，放主线程会让打开书卡住几帧
         val parsed = withContext(Dispatchers.Default) { TextParser.parseBook(text) }
+        if (!isReaderCurrent(book, generation)) return
         val savedMarks = withContext(Dispatchers.IO) { marks.read(book.id) }
+        if (!isReaderCurrent(book, generation)) return
         val entry = progressMap[book.id]
         val index = (entry?.paraIndex ?: 0).coerceIn(0, (parsed.paragraphs.size - 1).coerceAtLeast(0))
         val chapterIndex = TextParser.chapterIndexForPara(parsed.chapters, index)
@@ -552,7 +572,8 @@ class SessionStore(private val app: Application) {
     }
 
     /** 云端书：先取目录，再按章取正文（正文只进内存）。 */
-    private suspend fun openCloudBook(book: Book) {
+    private suspend fun openCloudBook(book: Book, generation: Long) {
+        if (!isReaderCurrent(book, generation)) return
         if (!_shelf.value.online) {
             _reader.value = ReaderUiState(
                 book = book,
@@ -560,7 +581,14 @@ class SessionStore(private val app: Application) {
             )
             return
         }
-        val toc = withContext(Dispatchers.IO) { runCatching { cloud.toc(book.id) } }
+        val toc = try {
+            Result.success(withContext(Dispatchers.IO) { cloud.toc(book.id) })
+        } catch (err: CancellationException) {
+            throw err
+        } catch (err: Exception) {
+            Result.failure(err)
+        }
+        if (!isReaderCurrent(book, generation)) return
         val chapters = toc.getOrNull()?.chapters.orEmpty()
         if (chapters.isEmpty()) {
             val reason = toc.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
@@ -574,7 +602,7 @@ class SessionStore(private val app: Application) {
         val target = entry?.chapter ?: chapters.first().index
         val position = chapters.indexOfFirst { it.index == target }.coerceAtLeast(0)
         _reader.update { it.copy(toc = chapters) }
-        readCloudChapter(book, chapters, position, entry, save = false)
+        readCloudChapter(book, chapters, position, entry, generation, save = false)
     }
 
     private suspend fun readCloudChapter(
@@ -582,13 +610,21 @@ class SessionStore(private val app: Application) {
         toc: List<TocChapter>,
         position: Int,
         entry: ProgressEntry?,
+        generation: Long,
         /** 打开书时只恢复位置、不写进度；翻章才回写。 */
         save: Boolean = true,
-    ) {        val safePosition = position.coerceIn(0, toc.size - 1)
+    ) {
+        if (!isReaderCurrent(book, generation)) return
+        val safePosition = position.coerceIn(0, toc.size - 1)
         val chapterNo = toc[safePosition].index
-        val loaded = withContext(Dispatchers.IO) {
-            runCatching { cloud.chapter(book.id, chapterNo) }
+        val loaded = try {
+            Result.success(withContext(Dispatchers.IO) { cloud.chapter(book.id, chapterNo) })
+        } catch (err: CancellationException) {
+            throw err
+        } catch (err: Exception) {
+            Result.failure(err)
         }
+        if (!isReaderCurrent(book, generation)) return
         val text = loaded.getOrNull()?.text
         if (text.isNullOrBlank()) {
             val reason = loaded.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
@@ -598,7 +634,9 @@ class SessionStore(private val app: Application) {
             return
         }
         val parsed = withContext(Dispatchers.Default) { TextParser.parseBook(text) }
+        if (!isReaderCurrent(book, generation)) return
         val savedMarks = withContext(Dispatchers.IO) { marks.read(book.id) }
+        if (!isReaderCurrent(book, generation)) return
         val resume = if (entry != null && entry.chapter == chapterNo) (entry.paraIndex ?: 0) else 0
         val paraIndex = resume.coerceIn(0, (parsed.paragraphs.size - 1).coerceAtLeast(0))
         _reader.update {
@@ -617,10 +655,10 @@ class SessionStore(private val app: Application) {
                 charPrefix = prefixOf(parsed.paragraphs),
             )
         }
-        if (save) {
+        if (save && isReaderCurrent(book, generation)) {
             recordProgress(book, buildEntry(book, paraIndex, safePosition, parsed.chapters, chapterNo))
         }
-        prefetchNextChapter(book, toc, safePosition)
+        if (isReaderCurrent(book, generation)) prefetchNextChapter(book, toc, safePosition)
     }
 
     /**
@@ -632,17 +670,20 @@ class SessionStore(private val app: Application) {
     fun retryChapter() {
         val state = _reader.value
         val book = state.book ?: return
+        val generation = ++readerGeneration
+        readerLoadJob?.cancel()
         _reader.update { it.copy(error = null) }
-        scope.launch {
+        readerLoadJob = scope.launch {
             when {
+                state.isSourceBook -> _reader.update { it.copy(loading = false, error = "历史书源已不支持") }
                 state.isCloud && state.toc.isEmpty() -> {
                     _reader.update { it.copy(loading = true) }
-                    openCloudBook(book)
+                    openCloudBook(book, generation)
                 }
-                state.isCloud -> readCloudChapter(book, state.toc, state.chapterIndex, progressMap[book.id])
+                state.isCloud -> readCloudChapter(book, state.toc, state.chapterIndex, progressMap[book.id], generation)
                 state.paragraphs.isEmpty() -> {
                     _reader.update { it.copy(loading = true) }
-                    openLocalBook(book)
+                    openLocalBook(book, generation)
                 }
                 // 本机书正文在本地，能显示就不会有 error，兜底什么都不做。
                 else -> Unit
@@ -653,8 +694,11 @@ class SessionStore(private val app: Application) {
     /** 顺手把下一章拉进内存，翻章时不用等。失败一律吞掉。 */
     private fun prefetchNextChapter(book: Book, toc: List<TocChapter>, position: Int) {
         val next = toc.getOrNull(position + 1)?.index ?: return
-        scope.launch(Dispatchers.IO) {
-            runCatching { cloud.prefetch(book.id, listOf(next)) }
+        readerPrefetchJob?.cancel()
+        readerPrefetchJob = scope.launch(Dispatchers.IO) {
+            runCatching {
+                cloud.prefetch(book.id, listOf(next))
+            }
         }
     }
 
@@ -662,14 +706,19 @@ class SessionStore(private val app: Application) {
         val state = _reader.value
         val book = state.book ?: return
         if (index < 0) return
-        if (state.isCloud) {
+        if (state.isStreamed) {
             if (state.toc.isEmpty() || index >= state.toc.size) return
             if (index == state.chapterIndex && state.paragraphs.isNotEmpty()) return
+            val generation = ++readerGeneration
+            readerLoadJob?.cancel()
             lockJump()
             _reader.update { it.copy(loading = true, error = null, showToc = false) }
-            scope.launch {
-                readCloudChapter(book, state.toc, index, progressMap[book.id])
-                unlockJump()
+            readerLoadJob = scope.launch {
+                try {
+                    readCloudChapter(book, state.toc, index, progressMap[book.id], generation)
+                } finally {
+                    if (isReaderCurrent(book, generation)) unlockJump()
+                }
             }
         } else {
             val chapter = state.chapters.getOrNull(index) ?: return
@@ -705,7 +754,7 @@ class SessionStore(private val app: Application) {
         val state = _reader.value
         val book = state.book ?: return
         val safe = percent.coerceIn(0.0, 100.0)
-        if (state.isCloud) {
+        if (state.isStreamed) {
             val total = state.toc.size
             if (total <= 0) return
             val position = (safe / 100.0 * total).coerceIn(0.0, (total - 0.0001).coerceAtLeast(0.0))
@@ -716,10 +765,14 @@ class SessionStore(private val app: Application) {
                     .coerceIn(0, (state.paragraphs.size - 1).coerceAtLeast(0))
                 updatePosition(target)
             } else {
+                val generation = ++readerGeneration
+                readerLoadJob?.cancel()
                 _reader.update { it.copy(loading = true) }
-                scope.launch {
-                    readCloudChapter(book, state.toc, chapter, null)
+                readerLoadJob = scope.launch {
+                    readCloudChapter(book, state.toc, chapter, null, generation)
+                    if (!isReaderCurrent(book, generation)) return@launch
                     val after = _reader.value
+                    if (after.chapterIndex != chapter || after.error != null) return@launch
                     val target = (ratio * (after.paragraphs.size - 1).coerceAtLeast(0)).toInt()
                         .coerceIn(0, (after.paragraphs.size - 1).coerceAtLeast(0))
                     updatePosition(target)
@@ -740,12 +793,12 @@ class SessionStore(private val app: Application) {
         val book = state.book ?: return
         if (state.paragraphs.isEmpty()) return
         val index = paraIndex.coerceIn(0, state.paragraphs.size - 1)
-        val chapterIndex = if (state.isCloud) {
+        val chapterIndex = if (state.isStreamed) {
             state.chapterIndex
         } else {
             TextParser.chapterIndexForPara(state.chapters, index)
         }
-        val chapterTitle = if (state.isCloud) {
+        val chapterTitle = if (state.isStreamed) {
             state.chapterTitle
         } else {
             state.chapters.getOrNull(chapterIndex)?.title.orEmpty()
@@ -758,7 +811,7 @@ class SessionStore(private val app: Application) {
                 percent = percentOf(index, state.paragraphs.size, chapterIndex, state.toc.size),
             )
         }
-        val chapterNo = if (state.isCloud) state.toc.getOrNull(chapterIndex)?.index else null
+        val chapterNo = if (state.isStreamed) state.toc.getOrNull(chapterIndex)?.index else null
         recordProgress(book, buildEntry(book, index, chapterIndex, state.chapters, chapterNo))
     }
 
@@ -840,13 +893,18 @@ class SessionStore(private val app: Application) {
     }
 
     fun closeReader() {
+        val book = _reader.value.book
+        readerGeneration++
+        readerLoadJob?.cancel()
+        readerPrefetchJob?.cancel()
+        unlockJump()
         flush()
         searchJob?.cancel()
         cloud.clear()
         _reader.value = ReaderUiState()
-        // T10：退出阅读器是快照的三个触发点之一（刚读完的书 lastReadAt / 进度都变了）。
-        // 60s 内重复会被 SyncEngine 自己挡掉，这里不用再判断。
-        scope.launch { runCatching { sync.reportSnapshot() } }
+        if (book?.isSourceBook != true) {
+            scope.launch { runCatching { sync.reportSnapshot() } }
+        }
     }
 
     /* ---------------- 书签 · 划线 · 笔记 ---------------- */
@@ -866,7 +924,7 @@ class SessionStore(private val app: Application) {
 
     /** 当前段落所属章节标题（本机书按段落号反查，云端书就是当前章）。 */
     private fun chapterTitleOf(state: ReaderUiState, paraIndex: Int): String {
-        if (state.isCloud) return state.chapterTitle
+        if (state.isStreamed) return state.chapterTitle
         val index = TextParser.chapterIndexForPara(state.chapters, paraIndex)
         return state.chapters.getOrNull(index)?.title.orEmpty()
     }
@@ -901,7 +959,7 @@ class SessionStore(private val app: Application) {
             excerpt = state.paragraphs[index].text,
             kind = ReaderMark.KIND_BOOKMARK,
             chapterIndex = state.chapterIndex,
-            chapterNo = if (state.isCloud) state.toc.getOrNull(state.chapterIndex)?.index ?: -1 else -1,
+            chapterNo = if (state.isStreamed) state.toc.getOrNull(state.chapterIndex)?.index ?: -1 else -1,
         )
         commitMark(mark)
     }
@@ -926,7 +984,7 @@ class SessionStore(private val app: Application) {
             excerpt = state.paragraphs[index].text,
             kind = ReaderMark.KIND_HIGHLIGHT,
             chapterIndex = state.chapterIndex,
-            chapterNo = if (state.isCloud) state.toc.getOrNull(state.chapterIndex)?.index ?: -1 else -1,
+            chapterNo = if (state.isStreamed) state.toc.getOrNull(state.chapterIndex)?.index ?: -1 else -1,
         )
         commitMark(mark)
     }
@@ -965,7 +1023,7 @@ class SessionStore(private val app: Application) {
      * 失败完全静默：痕迹已经在本机落盘，下次打开书 / 回前台还会再试。
      */
     private fun scheduleMarksSync() {
-        if (!settings.hasServer) return
+        if (!settings.hasServer || _reader.value.book?.isSourceBook == true) return
         marksSyncJob?.cancel()
         marksSyncJob = scope.launch {
             delay(1200)
@@ -995,7 +1053,7 @@ class SessionStore(private val app: Application) {
         if (ids.isEmpty()) return
         val state = _reader.value
         val book = state.book ?: return
-        if (state.isCloud || state.loading || book.id !in ids) return
+        if (state.isStreamed || state.loading || book.id !in ids) return
         val entry = progressMap[book.id] ?: return
         val total = state.paragraphs.size
         if (total == 0) return
@@ -1018,26 +1076,24 @@ class SessionStore(private val app: Application) {
         val state = _reader.value
         val book = state.book ?: return
         _reader.update { it.copy(showMarks = false, showToc = false) }
-        if (state.isCloud) {
+        if (state.isStreamed) {
             val position = state.toc.indexOfFirst { it.index == mark.chapterNo }
             if (position >= 0 && position != state.chapterIndex) {
+                val generation = ++readerGeneration
+                readerLoadJob?.cancel()
                 _reader.update { it.copy(loading = true, error = null) }
-                scope.launch {
-                    readCloudChapter(
-                        book = book,
-                        toc = state.toc,
-                        position = position,
-                        entry = ProgressEntry(
-                            id = book.id,
-                            paraIndex = mark.paraIndex,
-                            chapter = mark.chapterNo,
-                            chapterIndex = mark.chapterNo,
-                            chapterTitle = mark.chapterTitle,
-                            windowBase = mark.chapterNo,
-                            percent = state.percent,
-                            updatedAt = System.currentTimeMillis(),
-                        ),
+                readerLoadJob = scope.launch {
+                    val target = ProgressEntry(
+                        id = book.id,
+                        paraIndex = mark.paraIndex,
+                        chapter = mark.chapterNo,
+                        chapterIndex = mark.chapterNo,
+                        chapterTitle = mark.chapterTitle,
+                        windowBase = mark.chapterNo,
+                        percent = state.percent,
+                        updatedAt = System.currentTimeMillis(),
                     )
+                    readCloudChapter(book, state.toc, position, target, generation)
                 }
                 return
             }
@@ -1154,7 +1210,8 @@ class SessionStore(private val app: Application) {
         chapterNo: Int? = null,
     ): ProgressEntry {
         val state = _reader.value
-        val title = if (book.isCloud) {
+        val streamed = book.isCloud || book.isSourceBook
+        val title = if (streamed) {
             state.chapterTitle
         } else {
             chapters.getOrNull(chapterIndex)?.title.orEmpty()
@@ -1163,10 +1220,10 @@ class SessionStore(private val app: Application) {
         return ProgressEntry(
             id = book.id,
             paraIndex = paraIndex,
-            chapter = if (book.isCloud) cloudChapter else null,
-            chapterIndex = if (book.isCloud) cloudChapter else null,
+            chapter = if (streamed) cloudChapter else null,
+            chapterIndex = if (streamed) cloudChapter else null,
             chapterTitle = title,
-            windowBase = if (book.isCloud) cloudChapter else null,
+            windowBase = if (streamed) cloudChapter else null,
             percent = state.percent,
             updatedAt = System.currentTimeMillis(),
         )
@@ -1175,6 +1232,8 @@ class SessionStore(private val app: Application) {
     /* ---------------- 漫画阅读 ---------------- */
 
     fun openComic(book: Book) {
+        val generation = ++comicGeneration
+        comicLoadJob?.cancel()
         cloud.clear()
         prefetchedChapters.clear()
         _comic.value = ComicUiState(
@@ -1182,41 +1241,51 @@ class SessionStore(private val app: Application) {
             loading = true,
             direction = settings.comicDirection,
         )
-        // 本地 CBZ：整包已在手机里，不依赖桌面端在线
-        if (!book.isCloud) {
-            scope.launch {
-                books.touchRead(book.id)
-                openLocalComic(book)
-            }
-            return
-        }
-        scope.launch {
+        comicLoadJob = scope.launch {
             books.touchRead(book.id)
-            if (!_shelf.value.online) {
-                _comic.update { it.copy(loading = false, error = "云端书需要连接桌面端才能阅读") }
-                return@launch
-            }
-            val toc = withContext(Dispatchers.IO) { runCatching { cloud.toc(book.id) } }
-            val chapters = toc.getOrNull()?.chapters.orEmpty()
-            if (chapters.isEmpty()) {
-                val reason = toc.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
-                _comic.update {
-                    it.copy(loading = false, error = reason ?: "拿不到话列表，确认桌面端已打开")
+            if (!isComicCurrent(book, generation)) return@launch
+            when {
+                book.isSourceBook -> _comic.update { it.copy(loading = false, error = "历史书源已不支持") }
+                book.isCloud -> {
+                    if (!_shelf.value.online) {
+                        _comic.update { it.copy(loading = false, error = "云端书需要连接桌面端才能阅读") }
+                        return@launch
+                    }
+                    val toc = try {
+                        Result.success(withContext(Dispatchers.IO) { cloud.toc(book.id) })
+                    } catch (err: CancellationException) {
+                        throw err
+                    } catch (err: Exception) {
+                        Result.failure(err)
+                    }
+                    if (!isComicCurrent(book, generation)) return@launch
+                    val chapters = toc.getOrNull()?.chapters.orEmpty()
+                    if (chapters.isEmpty()) {
+                        val reason = toc.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                        _comic.update {
+                            it.copy(loading = false, error = reason ?: "拿不到话列表，确认桌面端已打开")
+                        }
+                        return@launch
+                    }
+                    val entry = progressMap[book.id]
+                    val target = entry?.chapter ?: chapters.first().index
+                    val position = chapters.indexOfFirst { it.index == target }.coerceAtLeast(0)
+                    // 本机页号只有在不比同步进度旧时才可信：桌面端读得更远时要从第 0 页进新话
+                    val localPageFresh = book.comicPage != null && book.comicPageAt >= (entry?.updatedAt ?: 0L)
+                    loadComicChapter(book, chapters, position, if (localPageFresh) book.comicPage ?: 0 else 0, generation)
                 }
-                return@launch
+                else -> openLocalComic(book, generation)
             }
-            val entry = progressMap[book.id]
-            val target = entry?.chapter ?: chapters.first().index
-            val position = chapters.indexOfFirst { it.index == target }.coerceAtLeast(0)
-            // 本机页号只有在不比同步进度旧时才可信：桌面端读得更远时要从第 0 页进新话
-            val localPageFresh = book.comicPage != null && book.comicPageAt >= (entry?.updatedAt ?: 0L)
-            loadComicChapter(book, chapters, position, if (localPageFresh) book.comicPage ?: 0 else 0)
         }
     }
 
+    private fun isComicCurrent(book: Book, generation: Long): Boolean =
+        comicGeneration == generation && _comic.value.book?.id == book.id
+
     /** 本地漫画：整本压缩包按页读，固定一话（chapter 0）。 */
-    private suspend fun openLocalComic(book: Book) {
+    private suspend fun openLocalComic(book: Book, generation: Long) {
         val total = withContext(Dispatchers.IO) { localComics.pageCount(book.id) }
+        if (!isComicCurrent(book, generation)) return
         if (total == null) {
             _comic.update {
                 it.copy(loading = false, error = "这本漫画还没同步到手机，连接桌面端后重试")
@@ -1249,7 +1318,9 @@ class SessionStore(private val app: Application) {
                 error = null,
             )
         }
-        recordComicProgress(book, toc, 0, 0, page, total, immediate = true)
+        if (isComicCurrent(book, generation)) {
+            recordComicProgress(book, toc, 0, 0, page, total, immediate = true)
+        }
     }
 
     private suspend fun loadComicChapter(
@@ -1257,12 +1328,19 @@ class SessionStore(private val app: Application) {
         toc: List<TocChapter>,
         position: Int,
         startPage: Int,
+        generation: Long,
     ) {
+        if (!isComicCurrent(book, generation)) return
         val safePosition = position.coerceIn(0, toc.size - 1)
         val chapterNo = toc[safePosition].index
-        val pages = withContext(Dispatchers.IO) {
-            runCatching { connection.client().comicPages(book.id, chapterNo) }
+        val pages = try {
+            Result.success(withContext(Dispatchers.IO) { connection.client().comicPages(book.id, chapterNo) })
+        } catch (err: CancellationException) {
+            throw err
+        } catch (err: Exception) {
+            Result.failure(err)
         }
+        if (!isComicCurrent(book, generation)) return
         val total = pages.getOrNull()?.total ?: 0
         if (total <= 0) {
             val reason = pages.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
@@ -1286,8 +1364,10 @@ class SessionStore(private val app: Application) {
                 error = null,
             )
         }
-        recordComicProgress(book, toc, safePosition, chapterNo, page, total, immediate = true)
-        maybePrefetchNextChapter(book, toc, safePosition, page, total)
+        if (isComicCurrent(book, generation)) {
+            recordComicProgress(book, toc, safePosition, chapterNo, page, total, immediate = true)
+            maybePrefetchNextChapter(book, toc, safePosition, page, total)
+        }
     }
 
     /** 当前页变化（滚动或翻页触发）：只记进度与预取，图片由 Coil 按页请求。 */
@@ -1305,9 +1385,11 @@ class SessionStore(private val app: Application) {
         val book = state.book ?: return
         if (index < 0 || index >= state.toc.size) return
         if (index == state.chapterIndex && state.total > 0) return
+        val generation = ++comicGeneration
+        comicLoadJob?.cancel()
         _comic.update { it.copy(loading = true, error = null) }
-        scope.launch {
-            loadComicChapter(book, state.toc, index, 0)
+        comicLoadJob = scope.launch {
+            loadComicChapter(book, state.toc, index, 0, generation)
         }
     }
 
@@ -1340,14 +1422,15 @@ class SessionStore(private val app: Application) {
     fun reloadComic() {
         val state = _comic.value
         val book = state.book ?: return
+        if (state.toc.isEmpty()) {
+            openComic(book)
+            return
+        }
+        val generation = ++comicGeneration
+        comicLoadJob?.cancel()
         _comic.update { it.copy(loading = true, error = null) }
-        scope.launch {
-            if (state.toc.isEmpty()) {
-                // 连目录都没拿到 —— 整份重开。
-                openComic(book)
-                return@launch
-            }
-            loadComicChapter(book, state.toc, state.chapterIndex, state.page)
+        comicLoadJob = scope.launch {
+            loadComicChapter(book, state.toc, state.chapterIndex, state.page, generation)
         }
     }
 
@@ -1366,14 +1449,15 @@ class SessionStore(private val app: Application) {
         if (!prefetchedChapters.add(stamp)) return
         scope.launch(Dispatchers.IO) {
             runCatching {
-                val pages = connection.client().comicPages(book.id, next.index)
-                // 预热 Coil 的内存缓存（它有全局上限，跨话常驻不会绕开）。
-                repeat(minOf(2, pages.total)) { index ->
-                    coil.enqueue(
-                        ImageRequest.Builder(app)
-                            .data(ComicPage.of(book.id, next.index, index))
-                            .build(),
-                    )
+                run {
+                    val pages = connection.client().comicPages(book.id, next.index)
+                    repeat(minOf(2, pages.total)) { index ->
+                        coil.enqueue(
+                            ImageRequest.Builder(app)
+                                .data(ComicPage.of(book.id, next.index, index))
+                                .build(),
+                        )
+                    }
                 }
             }
         }
@@ -1420,12 +1504,14 @@ class SessionStore(private val app: Application) {
         comicProgressJob = scope.launch {
             if (!immediate) delay(700)
             progressStore.write(progressMap)
-            withContext(Dispatchers.IO) { progressSync.push(book, entry) }
+            if (!book.isSourceBook) withContext(Dispatchers.IO) { progressSync.push(book, entry) }
         }
     }
 
     /** 关掉漫画阅读器：把话内页号落到本地，释放图片内存。 */
     fun closeComic() {
+        comicGeneration++
+        comicLoadJob?.cancel()
         val state = _comic.value
         val book = state.book
         if (book != null) {
@@ -1521,6 +1607,7 @@ class SessionStore(private val app: Application) {
             delay(600)
             progressStore.write(progressMap)
         }
+        if (book.isSourceBook) return
         pushJob?.cancel()
         pushJob = scope.launch {
             delay(1500)
@@ -1561,6 +1648,10 @@ class SessionStore(private val app: Application) {
 
     /** 把一本桌面端的书整本下到手机（之后断网也能读）。 */
     fun downloadOffline(book: Book) {
+        if (book.isSourceBook) {
+            _shelf.update { it.copy(message = "书源书按需联网阅读，正文不落盘") }
+            return
+        }
         if (book.isCloud) {
             _shelf.update { it.copy(message = "云端书需要连接桌面端才能阅读") }
             return

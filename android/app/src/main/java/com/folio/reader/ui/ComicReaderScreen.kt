@@ -22,11 +22,13 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -56,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.folio.reader.core.Book
 import com.folio.reader.core.TocChapter
@@ -157,39 +160,49 @@ fun ComicReaderScreen(
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
             Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(ScrimTop, Color.Transparent)
-                        )
-                    ),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .padding(start = 6.dp, end = 6.dp, bottom = 12.dp)
-                        .fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    Modifier
+                        .widthIn(max = ReaderColumn)
+                        .fillMaxWidth()
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(ScrimTop, Color.Transparent),
+                            ),
+                        ),
                 ) {
-                    DarkIconButton(CupertinoIcons.Outlined.ChevronBackward, "返回", onBack)
-                    Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                        CupertinoText(
-                            text = book?.title.orEmpty(),
-                            fontSize = 13.5.sp,
-                            color = Color.White.copy(alpha = 0.92f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        CupertinoText(
-                            text = "第 ${if (comic.chapterNo > 0) comic.chapterNo else comic.chapterIndex + 1} 话 · " +
-                                "第 ${comic.page + 1}/${comic.total} 页",
-                            fontSize = 10.5.sp,
-                            color = Color.White.copy(alpha = 0.52f),
-                            maxLines = 1,
-                        )
+                    Row(
+                        modifier = Modifier
+                            .statusBarsPadding()
+                            .padding(
+                                start = ReaderHudHorizontalInset,
+                                end = ReaderHudHorizontalInset,
+                                bottom = ReaderHudBottomInset,
+                            )
+                            .fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        DarkIconButton(CupertinoIcons.Outlined.ChevronBackward, "返回", onBack)
+                        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                            CupertinoText(
+                                text = book?.title.orEmpty(),
+                                fontSize = 14.sp,
+                                color = Color.White.copy(alpha = 0.92f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            CupertinoText(
+                                text = "第 ${if (comic.chapterNo > 0) comic.chapterNo else comic.chapterIndex + 1} 话 · " +
+                                    "第 ${comic.page + 1}/${comic.total} 页",
+                                fontSize = 11.sp,
+                                color = Color.White.copy(alpha = 0.52f),
+                                maxLines = 1,
+                            )
+                        }
+                        DarkIconButton(CupertinoIcons.Outlined.ListBullet, "选择话", { vm.toggleComicToc() })
                     }
-                    DarkIconButton(CupertinoIcons.Outlined.ListBullet, "选择话", { vm.toggleComicToc() })
                 }
             }
         }
@@ -199,11 +212,14 @@ fun ComicReaderScreen(
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .widthIn(max = ReaderColumn)
                     .navigationBarsPadding()
-                    .padding(bottom = if (comic.controls) 150.dp else 18.dp)
+                    .padding(bottom = if (comic.controls) ComicControlsBottomInset else ComicErrorBottomInset)
+                    .padding(horizontal = ReaderHudHorizontalInset)
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(HudRadius))
                     .background(ScrimBar)
-                    .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                    .padding(start = PageMargin, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CupertinoText(
@@ -214,14 +230,19 @@ fun ComicReaderScreen(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                CupertinoText(
-                    text = "重试",
-                    fontSize = 12.sp,
-                    color = scheme.accent,
-                    modifier = Modifier
+                Box(
+                    Modifier
+                        .heightIn(min = MinTouchTarget)
                         .clickable { vm.reloadComic() }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                )
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CupertinoText(
+                        text = "重试",
+                        fontSize = 12.sp,
+                        color = scheme.accent,
+                    )
+                }
             }
         }
 
@@ -236,6 +257,7 @@ fun ComicReaderScreen(
         ) {
             Column(
                 modifier = Modifier
+                    .widthIn(max = ReaderColumn)
                     .navigationBarsPadding()
                     .fillMaxWidth()
                     .background(
@@ -243,8 +265,8 @@ fun ComicReaderScreen(
                             listOf(Color.Transparent, ScrimBottom)
                         )
                     )
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 24.dp, bottom = 4.dp),
+                    .padding(horizontal = ReaderHudHorizontalInset)
+                    .padding(top = SectionGap, bottom = 4.dp),
             ) {
                 Box(
                     Modifier
@@ -267,7 +289,7 @@ fun ComicReaderScreen(
                     Spacer(Modifier.weight(1f))
                     CupertinoText(
                         text = "${comic.page + 1} / ${comic.total}",
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         color = Color.White.copy(alpha = 0.86f),
                     )
                     Spacer(Modifier.weight(1f))
@@ -277,8 +299,9 @@ fun ComicReaderScreen(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .clickable { vm.toggleComicToc() }
-                        .padding(vertical = 10.dp),
+                        .heightIn(min = MinTouchTarget)
+                        .clickable { vm.toggleComicToc() },
+                    contentAlignment = Alignment.Center,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CupertinoText(text = "目录", modifier = Modifier.weight(1f), fontSize = 13.sp, color = Color.White.copy(alpha = 0.9f))
@@ -308,7 +331,7 @@ fun ComicReaderScreen(
     if (needConnect) {
         val scheme2 = CupertinoTheme.colorScheme
         FolioSheet(onDismiss = onBack) {
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = PageMargin)) {
                 Spacer(Modifier.height(4.dp))
                 CupertinoText(text = "需要连接桌面端", fontSize = 19.sp, color = scheme2.label)
                 Spacer(Modifier.height(8.dp))
@@ -369,14 +392,15 @@ private fun ComicTocSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 2.dp)
+                        .heightIn(min = MinTouchTarget)
+                        .padding(horizontal = PageMargin, vertical = 2.dp)
                         .clip(RoundedCornerShape(GroupRadius))
                         .background(
                             if (selected) scheme.accent.copy(alpha = 0.12f)
                             else scheme.secondarySystemGroupedBackground
                         )
                         .clickable { onSelect(index) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = RowInset, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CupertinoText(
@@ -410,7 +434,7 @@ private fun DarkIconButton(
 ) {
     Box(
         Modifier
-            .size(38.dp)
+            .size(MinTouchTarget)
             .clip(CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -428,7 +452,7 @@ private fun DarkIconButton(
 private fun DarkTextAction(text: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .height(36.dp)
+            .heightIn(min = MinTouchTarget)
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
@@ -480,6 +504,9 @@ private fun VerticalPages(
                 chapterNo = comic.chapterNo,
                 page = page,
                 total = comic.total,
+                sourceImage = comic.images.getOrNull(page),
+                zoomable = false,
+                onTap = vm::toggleComicControls,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(PAGE_ASPECT_RATIO),
@@ -512,6 +539,8 @@ private fun HorizontalPages(
             chapterNo = comic.chapterNo,
             page = page,
             total = comic.total,
+            sourceImage = comic.images.getOrNull(page),
+            onTap = vm::toggleComicControls,
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -525,6 +554,9 @@ private fun ComicPageBox(
     chapterNo: Int,
     page: Int,
     total: Int,
+    sourceImage: String?,
+    zoomable: Boolean = true,
+    onTap: () -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -533,12 +565,12 @@ private fun ComicPageBox(
     val zoomState = rememberZoomableImageState()
 
     // 请求交给 Coil：本地 CBZ 与云端页各有自己的 Fetcher，上层只换数据键。
-    val pageKey = if (book.isCloud) {
-        ComicPage.of(book.id, chapterNo, page)
-    } else {
-        LocalComicPage.of(book.id, page)
+    val pageKey = when {
+        sourceImage != null -> sourceImage
+        book.isCloud -> ComicPage.of(book.id, chapterNo, page)
+        else -> LocalComicPage.of(book.id, page)
     }
-    val request = remember(book.id, chapterNo, page, book.isCloud, reload) {
+    val request = remember(book.id, chapterNo, page, sourceImage, book.isCloud, reload) {
         ImageRequest.Builder(context)
             .data(pageKey)
             .listener(
@@ -558,23 +590,24 @@ private fun ComicPageBox(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(HudRadius))
                     .background(Color.White.copy(alpha = 0.05f))
                     .padding(20.dp),
             ) {
                 CupertinoText(
                     text = error.orEmpty(),
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     color = Color.White.copy(alpha = 0.8f),
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(10.dp))
                 CupertinoText(
                     text = "重试",
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     color = Color.White.copy(alpha = 0.85f),
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .heightIn(min = MinTouchTarget)
+                        .clip(RoundedCornerShape(GroupRadius))
                         .background(Color.White.copy(alpha = 0.10f))
                         .clickable {
                             error = null
@@ -594,13 +627,23 @@ private fun ComicPageBox(
                 )
             }
             // 图片画上来就盖住上面的加载提示；缩放 / 双击放大由 Telephoto 负责。
-            ZoomableAsyncImage(
-                model = request,
-                contentDescription = null,
-                state = zoomState,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (zoomable) {
+                ZoomableAsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    state = zoomState,
+                    onClick = { onTap() },
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                AsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }

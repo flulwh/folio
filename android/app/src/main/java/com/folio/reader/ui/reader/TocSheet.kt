@@ -3,11 +3,10 @@ package com.folio.reader.ui.reader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,7 +26,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.folio.reader.ui.FolioEmptyState
 import com.folio.reader.ui.FolioSheet
+import com.folio.reader.ui.GroupRadius
+import com.folio.reader.ui.MinTouchTarget
+import com.folio.reader.ui.PageMargin
+import com.folio.reader.ui.RowInset
 import io.github.alexzhirkevich.cupertino.CupertinoSearchTextField
 import io.github.alexzhirkevich.cupertino.CupertinoText
 import io.github.alexzhirkevich.cupertino.ExperimentalCupertinoApi
@@ -73,21 +77,17 @@ fun TocSheet(
             onValueChange = { keyword = it },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = PageMargin, vertical = 8.dp),
             placeholder = {
                 CupertinoText(text = "搜索章节", fontSize = 14.sp, color = scheme.placeholderText)
             },
         )
 
         if (filtered.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CupertinoText(text = "没有找到", fontSize = 14.sp, color = scheme.label)
-                Spacer(Modifier.height(6.dp))
-                CupertinoText(text = "换个更短的关键词试试", fontSize = 12.sp, color = scheme.secondaryLabel)
-            }
+            FolioEmptyState(
+                title = "没有找到",
+                message = "换个更短的关键词试试",
+            )
         } else {
             LazyColumn(
                 state = listState,
@@ -103,7 +103,8 @@ fun TocSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(padding)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .heightIn(min = MinTouchTarget)
+                                    .clip(RoundedCornerShape(GroupRadius))
                                     .background(
                                         if (selected) scheme.accent.copy(alpha = 0.12f)
                                         else androidx.compose.ui.graphics.Color.Transparent
@@ -112,7 +113,7 @@ fun TocSheet(
                                     // onSelect 一路传到 SessionStore.switchChapter 都接好了，
                                     // 但没有 clickable 就永远不会触发。漫画目录有这一行，小说目录漏了。
                                     .clickable { onSelect(chapterIndex) }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = RowInset, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 CupertinoText(

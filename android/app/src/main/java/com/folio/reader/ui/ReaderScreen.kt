@@ -19,16 +19,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -92,7 +95,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 private val KickerStyle = TextStyle(fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium)
 /** 章标题。 */
 private val HeadingStyle = TextStyle(fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
-private val BodySmallStyle = TextStyle(fontSize = 12.5.sp, lineHeight = 19.sp)
+private val BodySmallStyle = TextStyle(fontSize = 13.sp, lineHeight = 19.sp)
 private val TitleSmallStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium)
 private val TitleMediumStyle = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
 
@@ -140,8 +143,8 @@ fun ReaderScreen(
     val paged = settings.readingMode == SettingsStore.MODE_PAGED
 
     // 云端书的痕迹只锚定到「当前这一章」
-    val visibleMarks = remember(reader.marks, reader.isCloud, reader.toc, reader.chapterIndex) {
-        if (!reader.isCloud) {
+    val visibleMarks = remember(reader.marks, reader.isStreamed, reader.toc, reader.chapterIndex) {
+        if (!reader.isStreamed) {
             reader.marks
         } else {
             val chapterNo = reader.toc.getOrNull(reader.chapterIndex)?.index ?: -1
@@ -154,8 +157,8 @@ fun ReaderScreen(
     val highlightedParas = remember(visibleMarks) {
         visibleMarks.asSequence().filterNot { it.isBookmark }.map { it.paraIndex }.toSet()
     }
-    val chapterHeads = remember(reader.chapters) {
-        reader.chapters
+    val chapterHeads = remember(reader.chapters, reader.isStreamed) {
+        if (reader.isStreamed) emptyMap() else reader.chapters
             .mapIndexed { index, chapter -> chapter.paraIndex to (index to chapter.title) }
             .toMap()
     }
@@ -258,10 +261,14 @@ fun ReaderScreen(
         "—"
     }
 
+    val navigationBottom = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
     val bottomContentPadding = when {
-        reader.controls -> 150.dp
-        reader.error != null -> 76.dp
-        else -> 44.dp
+        reader.error != null && reader.controls ->
+            ReaderErrorWithControlsOffset + ReaderErrorBottomInset + navigationBottom
+
+        reader.error != null -> ReaderErrorBottomInset + navigationBottom
+        reader.controls -> ReaderControlsBottomInset + navigationBottom
+        else -> ReaderBottomInset + navigationBottom
     }
 
     Box(Modifier.fillMaxSize().background(palette.systemBackground)) {
@@ -321,7 +328,7 @@ fun ReaderScreen(
                     contentPadding = PaddingValues(
                         start = settings.pagePadding.dp + readerGutter,
                         end = settings.pagePadding.dp + readerGutter,
-                        top = 80.dp,
+                        top = ReaderTopInset,
                         bottom = bottomContentPadding,
                     ),
                 ) {
@@ -360,15 +367,16 @@ fun ReaderScreen(
         ) {
             Row(
                 Modifier
+                    .widthIn(max = ReaderColumn)
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 14.dp)
+                    .padding(horizontal = ReaderHudHorizontalInset)
                     .padding(top = 4.dp)
-                    .shadow(6.dp, RoundedCornerShape(HudRadius))
+                    .shadow(HudElevation, RoundedCornerShape(HudRadius))
                     .clip(RoundedCornerShape(HudRadius))
                     .background(palette.secondarySystemGroupedBackground.copy(alpha = 0.96f))
                     .border(0.5.dp, palette.separator, RoundedCornerShape(HudRadius))
-                    .height(50.dp)
+                    .height(ReaderHudHeight)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -385,7 +393,7 @@ fun ReaderScreen(
                     if (reader.chapterTitle.isNotBlank()) {
                         CupertinoText(
                             text = book?.title.orEmpty(),
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             color = palette.secondaryLabel,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -413,11 +421,14 @@ fun ReaderScreen(
         ) {
             Row(
                 modifier = Modifier
+                    .widthIn(max = ReaderColumn)
                     .navigationBarsPadding()
-                    .padding(bottom = if (reader.controls) 156.dp else 16.dp)
+                    .padding(bottom = if (reader.controls) ReaderErrorWithControlsOffset else PageMargin)
+                    .padding(horizontal = ReaderHudHorizontalInset)
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(HudRadius))
                     .background(palette.secondarySystemGroupedBackground)
-                    .padding(start = 20.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(start = RowInset, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CupertinoText(
@@ -428,19 +439,7 @@ fun ReaderScreen(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                CupertinoText(
-                    text = "重试",
-                    modifier = Modifier
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { vm.retryChapter() },
-                        )
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = palette.accent,
-                )
+                FolioTextAction(text = "重试", onClick = vm::retryChapter)
             }
         }
 
@@ -455,11 +454,12 @@ fun ReaderScreen(
         ) {
             Column(
                 modifier = Modifier
+                    .widthIn(max = ReaderColumn)
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 14.dp)
-                    .padding(bottom = 10.dp)
-                    .shadow(6.dp, RoundedCornerShape(HudRadius))
+                    .padding(horizontal = ReaderHudHorizontalInset)
+                    .padding(bottom = ReaderHudBottomInset)
+                    .shadow(HudElevation, RoundedCornerShape(HudRadius))
                     .clip(RoundedCornerShape(HudRadius))
                     .background(palette.secondarySystemGroupedBackground.copy(alpha = 0.97f))
                     .border(0.5.dp, palette.separator, RoundedCornerShape(HudRadius))
@@ -470,7 +470,7 @@ fun ReaderScreen(
                     Chevron("‹", reader.hasPrevChapter) { vm.prevChapter() }
                     CupertinoText(
                         text = percentLabel,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = palette.accent,
                         maxLines = 1,
@@ -506,7 +506,7 @@ fun ReaderScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 )
                 Row(
-                    Modifier.fillMaxWidth().height(44.dp),
+                    Modifier.fillMaxWidth().height(ReaderActionHeight),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -590,7 +590,7 @@ fun ReaderScreen(
     }
 
     if (reader.showToc) {
-        val labels = if (reader.isCloud) reader.toc.map { it.title } else reader.chapters.map { it.title }
+        val labels = if (reader.isStreamed) reader.toc.map { it.title } else reader.chapters.map { it.title }
         TocSheet(
             labels = labels,
             currentIndex = reader.chapterIndex,
@@ -644,7 +644,7 @@ fun ReaderScreen(
 
     if (needConnect) {
         FolioSheet(onDismiss = onBack) {
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = PageMargin)) {
                 Spacer(Modifier.height(4.dp))
                 CupertinoText(
                     text = "需要连接桌面端",
@@ -695,7 +695,7 @@ private fun RoundIcon(
     Box(
         Modifier
             .pressScale(source, pressedScale = 0.9f)
-            .size(38.dp)
+            .size(MinTouchTarget)
             .clip(CircleShape)
             .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -723,7 +723,7 @@ private fun ActionCell(
     Column(
         modifier
             .pressScale(source, pressedScale = 0.94f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(GroupRadius))
             .clickable(interactionSource = source, indication = null, onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -732,7 +732,7 @@ private fun ActionCell(
         Spacer(Modifier.height(2.dp))
         CupertinoText(
             text = label,
-            fontSize = 10.5.sp,
+            fontSize = 11.sp,
             color = if (active) scheme.accent else scheme.secondaryLabel,
             maxLines = 1,
         )
@@ -871,7 +871,7 @@ private fun Chevron(glyph: String, enabled: Boolean, onClick: () -> Unit) {
     val palette = CupertinoTheme.colorScheme
     Box(
         Modifier
-            .size(30.dp)
+            .size(MinTouchTarget)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },

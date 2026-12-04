@@ -50,6 +50,7 @@ import com.folio.reader.core.Chapter
 import com.folio.reader.core.Paragraph
 import com.folio.reader.ui.PageTurn
 import com.folio.reader.ui.ReaderColumn
+import com.folio.reader.ui.ReaderPagerTopInset
 import io.github.alexzhirkevich.cupertino.CupertinoText
 import io.github.alexzhirkevich.cupertino.theme.CupertinoTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -218,7 +219,7 @@ fun ReaderPager(
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         // 预留给顶栏：翻页模式下正文不钻到 HUD 底下，页面顶部保持一条纸边
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(ReaderPagerTopInset))
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)

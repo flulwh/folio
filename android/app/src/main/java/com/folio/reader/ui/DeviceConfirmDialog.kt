@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -61,7 +62,8 @@ fun DeviceConfirmDialog(
     ) {
         Column(
             modifier = Modifier
-                .width(270.dp)
+                .widthIn(max = DialogContentMaxWidth)
+                .fillMaxWidth(0.9f)
                 .clip(RoundedCornerShape(SheetRadius))
                 .background(scheme.secondarySystemGroupedBackground)
                 // 卡片内的点击停在卡片上，不要穿透到遮罩触发「取消」。

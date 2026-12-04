@@ -45,7 +45,6 @@ import io.github.alexzhirkevich.cupertino.CupertinoIcon
 import io.github.alexzhirkevich.cupertino.CupertinoNavigationTitle
 import io.github.alexzhirkevich.cupertino.CupertinoScaffold
 import io.github.alexzhirkevich.cupertino.CupertinoText
-import io.github.alexzhirkevich.cupertino.CupertinoTopAppBar
 import io.github.alexzhirkevich.cupertino.ExperimentalCupertinoApi
 import io.github.alexzhirkevich.cupertino.icons.CupertinoIcons
 import io.github.alexzhirkevich.cupertino.icons.outlined.ChevronBackward
@@ -75,13 +74,10 @@ fun FontStoreScreen(model: FontsModel, onBack: () -> Unit) {
         if (storeState.catalog.isEmpty() && storeState.installing.isBlank()) vm.loadFontStore()
     }
 
-    CupertinoScaffold(
+    FolioPageScaffold(
+        title = "字体",
         modifier = Modifier.fillMaxSize(),
-        topBar = { FontStoreTopBar(onBack = onBack) },
-        containerColor = scheme.systemGroupedBackground,
-        appBarsBlurAlpha = FolioAppBarAlpha,
-        appBarsBlurRadius = FolioAppBarBlurRadius,
-        hasNavigationTitle = true,
+        onBack = onBack,
     ) { padding ->
         Column(
             Modifier
@@ -112,11 +108,9 @@ fun FontStoreScreen(model: FontsModel, onBack: () -> Unit) {
 
                 if (storeState.installed.isEmpty()) {
                     CardDivider()
-                    CupertinoText(
-                        text = "还没有装字体。下面挑一款下载，装好就能在正文里用。",
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = RowInset, vertical = 12.dp),
-                        fontSize = 13.sp,
-                        color = scheme.secondaryLabel,
+                    FolioEmptyState(
+                        title = "还没有装字体",
+                        message = "下面挑一款下载，装好就能在正文里用。",
                     )
                 }
 
@@ -135,29 +129,16 @@ fun FontStoreScreen(model: FontsModel, onBack: () -> Unit) {
 
             IosGroup(
                 title = "字体商店",
-                action = {
-                    PlainAction(
-                        text = if (storeState.loading) "刷新中…" else "刷新",
-                        onClick = { if (!storeState.loading) vm.loadFontStore(force = true) },
-                    )
-                },
+                trailing = if (storeState.loading) "刷新中…" else null,
+                action = if (storeState.loading) null else "刷新",
+                onAction = { vm.loadFontStore(force = true) },
             ) {
                 if (storeState.error.isNotBlank()) {
-                    CupertinoText(
-                        text = storeState.error,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = RowInset, vertical = 12.dp),
-                        fontSize = 13.sp,
-                        color = BrandNegative,
-                    )
+                    FolioNotice(text = storeState.error, negative = true)
                 }
 
                 if (storeState.catalog.isEmpty() && storeState.loading) {
-                    CupertinoText(
-                        text = "正在获取字体目录…",
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = RowInset, vertical = 14.dp),
-                        fontSize = 15.sp,
-                        color = scheme.secondaryLabel,
-                    )
+                    FolioLoadingRow(text = "正在获取字体目录…")
                 }
 
                 storeState.catalog.forEachIndexed { index, font ->
@@ -192,74 +173,31 @@ fun FontStoreScreen(model: FontsModel, onBack: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalCupertinoApi::class)
-@Composable
-private fun FontStoreTopBar(onBack: () -> Unit) {
-    val scheme = CupertinoTheme.colorScheme
-    CupertinoTopAppBar(
-        title = { CupertinoText(text = "字体", maxLines = 1) },
-        colors = folioTopBarColors(),
-        navigationIcon = {
-            val source = remember { MutableInteractionSource() }
-            Box(
-                Modifier
-                    .padding(start = PageMargin)
-                    .pressScale(source, pressedScale = 0.92f)
-                    .size(42.dp)
-                    .clickable(interactionSource = source, indication = null, onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) {
-                CupertinoIcon(
-                    imageVector = CupertinoIcons.Outlined.ChevronBackward,
-                    contentDescription = "返回",
-                    modifier = Modifier.size(22.dp),
-                    tint = scheme.accent,
-                )
-            }
-        },
-    )
-}
-
 /** iOS inset grouped 卡片，带可选的分组标题与右侧动作。 */
 @Composable
 private fun IosGroup(
     title: String? = null,
-    action: (@Composable () -> Unit)? = null,
+    trailing: String? = null,
+    action: String? = null,
+    onAction: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val scheme = CupertinoTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(horizontal = PageMargin)) {
+    Column(Modifier.fillMaxWidth()) {
         if (title != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 22.dp, bottom = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CupertinoText(
-                    text = title,
-                    modifier = Modifier.weight(1f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = scheme.secondaryLabel,
-                )
-                action?.invoke()
-            }
+            FolioSectionHeader(
+                text = title,
+                trailing = trailing,
+                action = action,
+                onAction = onAction,
+            )
         }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(GroupRadius))
-                .background(scheme.secondarySystemGroupedBackground),
-            content = content,
-        )
+        FolioGroupCard(content = content)
     }
 }
 
 @Composable
 private fun CardDivider() {
-    CupertinoHorizontalDivider(
-        modifier = Modifier.fillMaxWidth().padding(start = RowInset),
-        color = CupertinoTheme.colorScheme.separator,
-    )
+    FolioCardDivider()
 }
 
 @Composable

@@ -19,14 +19,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,24 +36,25 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import io.github.alexzhirkevich.cupertino.CupertinoSurface
-import io.github.alexzhirkevich.cupertino.CupertinoText
-import io.github.alexzhirkevich.cupertino.theme.CupertinoTheme
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.G2RoundedCornerShape
 
 /* ==========================================================================
    底部面板宿主
    --------------------------------------------------------------------------
-   面板本体（圆角、纸色、发丝线）来自 compose-cupertino 的 CupertinoSurface；
-   这里只负责 Android 侧的承载：Dialog + 遮罩 + 拖拽条 + 下拉关闭。
-   四个面板（目录 / 搜索 / 书签 / 排版）共用这一份，不再各写一遍。
+   面板本体（圆角、卡片底、拖拽条）按 HyperOS 的 ModalBottomSheet 形态自己拼：
+   Miuix 0.5.x 还没有对外暴露 SuperBottomSheet，而四个面板（目录 / 搜索 /
+   书签 / 排版）都需要同一套：下拉关闭、遮罩渐入、底部安全区。
+
+   用 Dialog 而不是 Popup：阅读页里要盖住阅读器 HUD，而且需要吃掉返回键。
    ========================================================================== */
 
 /** 面板最大高度：屏幕的 86%，再多就该整页了。 */
@@ -67,6 +68,7 @@ fun FolioSheet(
     title: String? = null,
     subtitle: String? = null,
     headerActions: @Composable RowScope.() -> Unit = {},
+    contentMaxWidth: Dp = SheetContentMaxWidth,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(
@@ -80,13 +82,19 @@ fun FolioSheet(
         val progress = remember { Animatable(1f) }
         var drag by remember { mutableFloatStateOf(0f) }
         val density = LocalDensity.current
-        val scheme = CupertinoTheme.colorScheme
+        val scheme = MiuixTheme.colorScheme
         val maxH = sheetMaxHeight()
 
         LaunchedEffect(Unit) {
-            progress.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 420f))
+            progress.animateTo(
+                0f,
+                spring(
+                    dampingRatio = FolioMotion.SheetDampingRatio,
+                    stiffness = FolioMotion.SheetStiffness,
+                ),
+            )
         }
-        val scrimAlpha = (1f - progress.value) * 0.34f
+        val scrimAlpha = (1f - progress.value) * 0.32f
 
         Box(Modifier.fillMaxSize()) {
             Box(
@@ -99,9 +107,10 @@ fun FolioSheet(
                         onClick = onDismiss,
                     )
             )
-            CupertinoSurface(
+            Surface(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .widthIn(max = contentMaxWidth)
                     .fillMaxWidth()
                     .heightIn(max = maxH)
                     .graphicsLayer {
@@ -109,11 +118,12 @@ fun FolioSheet(
                             (maxH.toPx() * progress.value + drag).toInt().toFloat()
                         }
                     },
-                shape = RoundedCornerShape(topStart = SheetRadius, topEnd = SheetRadius),
-                color = scheme.secondarySystemGroupedBackground,
-                contentColor = scheme.label,
-                // iOS 11 的面板靠遮罩分层，不靠重投影；8dp 够托起一层。
-                shadowElevation = 8.dp,
+                shape = G2RoundedCornerShape(
+                    topStart = SheetRadius,
+                    topEnd = SheetRadius,
+                ),
+                color = scheme.surface,
+                contentColor = scheme.onSurface,
             ) {
                 Column(
                     Modifier
@@ -121,10 +131,15 @@ fun FolioSheet(
                         .pointerInput(Unit) {
                             detectVerticalDragGestures(
                                 onDragEnd = {
-                                    if (drag > with(density) { 96.dp.toPx() }) {
+                                    if (drag > with(density) { SheetDismissDistance.toPx() }) {
                                         onDismiss()
                                     } else {
-                                        scope.launch { progress.animateTo(0f, spring(stiffness = 500f)) }
+                                        scope.launch {
+                                            progress.animateTo(
+                                                0f,
+                                                spring(stiffness = FolioMotion.SheetSnapStiffness),
+                                            )
+                                        }
                                         drag = 0f
                                     }
                                 },
@@ -143,10 +158,10 @@ fun FolioSheet(
                     ) {
                         Box(
                             Modifier
-                                .width(38.dp)
+                                .width(36.dp)
                                 .height(4.dp)
                                 .clip(CircleShape)
-                                .background(scheme.tertiaryLabel)
+                                .background(scheme.dividerLine)
                         )
                     }
                     if (title != null) {
@@ -157,20 +172,19 @@ fun FolioSheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                CupertinoText(
+                                Text(
                                     text = title,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = scheme.label,
+                                    style = MiuixTheme.textStyles.title4,
+                                    color = scheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (subtitle != null) {
                                     Spacer(Modifier.height(2.dp))
-                                    CupertinoText(
+                                    Text(
                                         text = subtitle,
-                                        fontSize = 13.sp,
-                                        color = scheme.secondaryLabel,
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = scheme.onSurfaceVariantSummary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )

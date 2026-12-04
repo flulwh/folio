@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,12 +27,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.folio.reader.core.ReaderMark
+import com.folio.reader.ui.FolioEmptyState
 import com.folio.reader.ui.FolioSheet
+import com.folio.reader.ui.FolioTextAction
+import com.folio.reader.ui.GroupRadius
+import com.folio.reader.ui.PageMargin
+import com.folio.reader.ui.RowInset
+import com.folio.reader.ui.SectionGap
+import com.folio.reader.ui.SheetPadding
 import io.github.alexzhirkevich.cupertino.CupertinoButton
 import io.github.alexzhirkevich.cupertino.CupertinoButtonDefaults
 import io.github.alexzhirkevich.cupertino.CupertinoText
@@ -69,7 +76,7 @@ fun MarksSheet(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 6.dp),
+                .padding(horizontal = PageMargin, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             StatCell("${marks.count { it.isBookmark }}", "书签", Modifier.weight(1f))
@@ -81,7 +88,7 @@ fun MarksSheet(
             onClick = onToggleBookmark,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 8.dp),
+                .padding(horizontal = PageMargin, vertical = 8.dp),
             colors = CupertinoButtonDefaults.filledButtonColors(),
         ) {
             CupertinoText(
@@ -91,20 +98,21 @@ fun MarksSheet(
         }
 
         if (marks.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CupertinoText(text = "还没有痕迹", fontSize = 14.sp, color = scheme.label)
-                Spacer(Modifier.height(6.dp))
-                CupertinoText(
-                    text = "点顶栏书签图标，或在段落上划线",
-                    fontSize = 12.sp,
-                    color = scheme.secondaryLabel,
-                )
-            }
+            FolioEmptyState(
+                title = "还没有痕迹",
+                message = "点顶栏书签图标，或在段落上划线",
+            )
         } else {
-            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                contentPadding = PaddingValues(
+                    start = PageMargin,
+                    top = 4.dp,
+                    end = PageMargin,
+                    bottom = PageMargin,
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 items(marks, key = { it.id }) { mark ->
                     MarkRow(
                         mark = mark,
@@ -136,7 +144,7 @@ private fun StatCell(value: String, label: String, modifier: Modifier = Modifier
     val scheme = CupertinoTheme.colorScheme
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(GroupRadius))
             .background(scheme.secondarySystemFill)
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -159,12 +167,14 @@ private fun MarkRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(GroupRadius))
+            .background(scheme.secondarySystemGroupedBackground)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onJump,
             )
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(RowInset),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -177,7 +187,7 @@ private fun MarkRow(
         Column(Modifier.weight(1f)) {
             CupertinoText(
                 text = mark.excerpt.ifBlank { "（无摘录）" },
-                fontSize = 14.5.sp,
+                fontSize = 14.sp,
                 color = scheme.label,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -194,7 +204,7 @@ private fun MarkRow(
                     Spacer(Modifier.width(8.dp))
                     CupertinoText(
                         text = mark.note,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         color = scheme.secondaryLabel,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
@@ -215,29 +225,17 @@ private fun MarkRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                MarkAction("跳转", scheme.secondaryLabel, onJump)
-                MarkAction("笔记", scheme.secondaryLabel, onEdit)
-                MarkAction("删除", scheme.accent, onRemove)
+                MarkAction("跳转", onJump)
+                MarkAction("笔记", onEdit)
+                MarkAction("删除", onRemove)
             }
         }
     }
 }
 
 @Composable
-private fun MarkAction(text: String, color: Color, onClick: () -> Unit) {
-    CupertinoText(
-        text = text,
-        modifier = Modifier
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        fontSize = 11.sp,
-        color = color,
-        maxLines = 1,
-    )
+private fun MarkAction(text: String, onClick: () -> Unit) {
+    FolioTextAction(text = text, onClick = onClick)
 }
 
 @Composable
@@ -250,7 +248,7 @@ private fun NoteEditor(
     val scheme = CupertinoTheme.colorScheme
 
     FolioSheet(onDismiss = onDismiss, title = "笔记") {
-        Column(Modifier.padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(horizontal = SheetPadding)) {
             CupertinoTextField(
                 value = text,
                 onValueChange = { text = it },
@@ -265,7 +263,7 @@ private fun NoteEditor(
                 minLines = 4,
             )
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = SectionGap),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 CupertinoButton(

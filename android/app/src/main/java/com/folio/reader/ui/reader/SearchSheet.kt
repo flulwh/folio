@@ -3,23 +3,26 @@ package com.folio.reader.ui.reader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.AnnotatedString
@@ -30,7 +33,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.folio.reader.core.SearchHit
+import com.folio.reader.ui.FolioEmptyState
+import com.folio.reader.ui.FolioLoadingRow
 import com.folio.reader.ui.FolioSheet
+import com.folio.reader.ui.FolioTextAction
+import com.folio.reader.ui.GroupRadius
+import com.folio.reader.ui.PageMargin
+import com.folio.reader.ui.RowInset
 import com.folio.reader.ui.SearchUiState
 import io.github.alexzhirkevich.cupertino.CupertinoSearchTextField
 import io.github.alexzhirkevich.cupertino.CupertinoText
@@ -66,7 +75,7 @@ fun SearchSheet(
             onValueChange = onQueryChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = PageMargin, vertical = 8.dp)
                 .focusRequester(focusRequester),
             placeholder = {
                 CupertinoText(text = "输入关键词", fontSize = 14.sp, color = scheme.placeholderText)
@@ -76,7 +85,7 @@ fun SearchSheet(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 6.dp),
+                .padding(horizontal = PageMargin, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -97,10 +106,22 @@ fun SearchSheet(
         }
 
         when {
-            state.query.isBlank() -> EmptyHint("输入关键词，搜这一本书")
-            state.running && state.hits.isEmpty() -> EmptyHint("正在搜索…")
-            state.hits.isEmpty() -> EmptyHint("没有找到「${state.query.trim()}」")
-            else -> LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            state.query.isBlank() -> FolioEmptyState(title = "输入关键词，搜这一本书")
+            state.running && state.hits.isEmpty() -> FolioLoadingRow("正在搜索…")
+            state.hits.isEmpty() -> FolioEmptyState(
+                title = "没有找到",
+                message = "换个关键词试试",
+            )
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                contentPadding = PaddingValues(
+                    start = PageMargin,
+                    top = 4.dp,
+                    end = PageMargin,
+                    bottom = PageMargin,
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 itemsIndexed(
                     items = state.hits,
                     key = { _, hit -> "${hit.paraIndex}-${hit.start}" },
@@ -109,6 +130,7 @@ fun SearchSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(GroupRadius))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -116,16 +138,16 @@ fun SearchSheet(
                             )
                             .background(
                                 if (current) scheme.accent.copy(alpha = 0.12f)
-                                else androidx.compose.ui.graphics.Color.Transparent
+                                else scheme.secondarySystemGroupedBackground
                             )
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                            .padding(RowInset),
                         verticalAlignment = Alignment.Top,
                     ) {
                         CupertinoText(
                             text = "${index + 1}".padStart(3, '0'),
                             fontSize = 11.sp,
                             color = if (current) scheme.accent else scheme.secondaryLabel,
-                            modifier = Modifier.widthIn(min = 34.dp),
+                            modifier = Modifier.width(34.dp),
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -139,7 +161,7 @@ fun SearchSheet(
                             Spacer(Modifier.height(4.dp))
                             CupertinoText(
                                 text = highlighted(hit),
-                                fontSize = 14.5.sp,
+                                fontSize = 14.sp,
                                 color = scheme.label,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -181,35 +203,6 @@ private fun highlighted(hit: SearchHit): AnnotatedString {
 }
 
 @Composable
-private fun EmptyHint(text: String) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        CupertinoText(
-            text = text,
-            fontSize = 13.sp,
-            color = CupertinoTheme.colorScheme.secondaryLabel,
-        )
-    }
-}
-
-@Composable
 private fun StepAction(label: String, enabled: Boolean, onClick: () -> Unit) {
-    CupertinoText(
-        text = label,
-        modifier = Modifier
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            )
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        fontSize = 12.sp,
-        color = CupertinoTheme.colorScheme.accent.copy(
-            alpha = if (enabled) 1f else 0.32f
-        ),
-        maxLines = 1,
-    )
+    FolioTextAction(text = label, enabled = enabled, onClick = onClick)
 }
