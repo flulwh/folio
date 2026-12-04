@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,15 +30,13 @@ import com.folio.reader.ui.model.SettingsModel
 import com.folio.reader.ui.model.ShelfModel
 import com.folio.reader.ui.model.SyncModel
 import com.folio.reader.ui.session.SessionStore
-import io.github.alexzhirkevich.cupertino.CupertinoIcon
-import io.github.alexzhirkevich.cupertino.CupertinoNavigationBar
-import io.github.alexzhirkevich.cupertino.CupertinoNavigationBarItem
-import io.github.alexzhirkevich.cupertino.CupertinoText
-import io.github.alexzhirkevich.cupertino.ExperimentalCupertinoApi
-import io.github.alexzhirkevich.cupertino.icons.CupertinoIcons
-import io.github.alexzhirkevich.cupertino.icons.outlined.ArrowClockwise
-import io.github.alexzhirkevich.cupertino.icons.outlined.Book
-import io.github.alexzhirkevich.cupertino.icons.outlined.Gear
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MenuBook
+import top.yukonga.miuix.kmp.basic.NavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationItem
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.icons.useful.Refresh
+import top.yukonga.miuix.kmp.icon.icons.useful.Settings
 
 /** 路由名只用来判断「现在是不是在阅读页」（音量键翻页）。 */
 const val ROUTE_SHELF = "shelf"
@@ -47,6 +46,8 @@ const val ROUTE_EPUB = "epub"
 const val ROUTE_SETTINGS = "settings"
 const val ROUTE_SYNC = "sync"
 const val ROUTE_FONT_STORE = "fonts"
+const val ROUTE_SOURCES = "sources"
+const val ROUTE_MARKET = "market"
 const val ROUTE_NOTICE = "notice"
 
 /**
@@ -75,6 +76,7 @@ private val Screen.routeName: String
         SettingsRoute -> ROUTE_SETTINGS
         SyncRoute -> ROUTE_SYNC
         FontStoreRoute -> ROUTE_FONT_STORE
+        DownloadRoute -> "downloads"
         NoticeRoute -> ROUTE_NOTICE
         else -> ""
     }
@@ -139,6 +141,7 @@ private object RootRoute : Screen {
                 },
                 onOpenSettings = { tab = 2 },
                 onOpenSyncStatus = { tab = 1 },
+                onOpenSources = { navigator.push(DownloadRoute) },
                 onOpenNotices = { navigator.push(NoticeRoute) },
                 bottomBar = bottomBar,
             )
@@ -150,6 +153,7 @@ private object RootRoute : Screen {
                 onBack = null,
                 onOpenSyncStatus = { tab = 1 },
                 onOpenFontStore = { navigator.push(FontStoreRoute) },
+                onOpenSources = { navigator.push(DownloadRoute) },
                 onOpenNotices = { navigator.push(NoticeRoute) },
                 bottomBar = bottomBar,
             )
@@ -157,36 +161,24 @@ private object RootRoute : Screen {
     }
 }
 
-@OptIn(ExperimentalCupertinoApi::class)
+/**
+ * HyperOS 的底部导航：一条 surface 色的实心栏，选中项图标与文字一起变主题蓝。
+ *
+ * 三个 Tab 是平级的，不做转场（和原来的 Tab Bar 行为一致）。
+ */
 @Composable
 private fun FolioTabBar(selected: Int, onSelect: (Int) -> Unit) {
-    CupertinoNavigationBar {
-        TabItem(CupertinoIcons.Outlined.Book, "书架", selected == 0) { onSelect(0) }
-        TabItem(CupertinoIcons.Outlined.ArrowClockwise, "同步", selected == 1) { onSelect(1) }
-        TabItem(CupertinoIcons.Outlined.Gear, "设置", selected == 2) { onSelect(2) }
+    val items = remember {
+        listOf(
+            NavigationItem(label = "书架", icon = Icons.Outlined.MenuBook),
+            NavigationItem(label = "同步", icon = MiuixIcons.Useful.Refresh),
+            NavigationItem(label = "设置", icon = MiuixIcons.Useful.Settings),
+        )
     }
-}
-
-@OptIn(ExperimentalCupertinoApi::class)
-@Composable
-private fun RowScope.TabItem(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    CupertinoNavigationBarItem(
+    NavigationBar(
+        items = items,
         selected = selected,
-        onClick = onClick,
-        icon = {
-            CupertinoIcon(
-                imageVector = icon,
-                contentDescription = label,
-                modifier = Modifier.size(24.dp),
-            )
-        },
-        // 不额外传字号/颜色：继承收起后的 caption2 与选中着色，和 iOS 一致。
-        label = { CupertinoText(text = label, maxLines = 1) },
+        onClick = onSelect,
     )
 }
 
@@ -268,8 +260,22 @@ private object SettingsRoute : Screen {
             onBack = { navigator.pop() },
             onOpenSyncStatus = { navigator.push(SyncRoute) },
             onOpenFontStore = { navigator.push(FontStoreRoute) },
+            onOpenSources = { navigator.push(DownloadRoute) },
             onOpenNotices = { navigator.push(NoticeRoute) },
         )
+    }
+}
+
+private object DownloadRoute : Screen {
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        val session = recallSession()
+        DownloadScreen(session, onBack = { session.downloads.cancel(); navigator.pop() }, onOpenBook = {
+            session.openBook(it)
+            navigator.push(ReaderRoute)
+        })
+        BackHandler { session.downloads.cancel(); navigator.pop() }
     }
 }
 

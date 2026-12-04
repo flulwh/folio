@@ -4,6 +4,7 @@ Folio 的手机端，原生 Kotlin + Jetpack Compose，不套 WebView。
 
 **3.0 起它是一台独立的阅读器**，不再是桌面端的遥控器：书可以只存在于手机上，
 断网、关掉电脑也能读；桌面端从「必须先开的东西」降级成「可选的搬运工与云端代理」。
+**4.10.0 起改为「书籍下载」**：安卓直接浏览奇书网固定目录、下载公开 TXT 并作为本机书离线阅读，不需要桌面或服务器；不再支持 Legado。
 
 **3.1 再加一层「被管理」**：桌面端能看见这台手机、把书推过来 / 拉回去。
 手机仍然没有后台任务，只在 App 打开且连上时才执行指令（见「设备管理」）。
@@ -13,16 +14,31 @@ Folio 的手机端，原生 Kotlin + Jetpack Compose，不套 WebView。
 `/api/comic/:id/pages` + `/api/comic/:id/page`（漫画）。全部走
 `X-Folio-Token`，桌面端不开也能用本机书。
 
-## 两类书，两套规则
+## 三类书，两套同步规则
 
-| | 本机书（`origin=LOCAL`） | 云端书（`isCloud`） |
-| --- | --- | --- |
-| 正文 | 手机私有目录 `books/<id>.txt`（EPUB 为 `<id>.epub`） | 桌面端书源缓存，按章现取 |
-| 断网 | **能读**，进度先存本地 | **不能读**，提示「云端书需要连接桌面端才能阅读」 |
-| 同步 | 整文件双向（手机 ↔ 桌面端） | 不搬正文，只同步清单与进度 |
-| 缓存 | 文件本身是数据，不叫缓存 | **零磁盘缓存**，正文只在内存待 3 章 |
+| | 本机文件书 | 桌面云端书（`isCloud`） | 历史书源占位（`isSourceBook`） |
+| --- | --- | --- | --- |
+| 正文 | 手机私有目录 `books/<id>.txt`（EPUB 为 `<id>.epub`） | 桌面端书源缓存，按章现取 | 不再执行规则或获取正文 |
+| 断网 | **能读** | 提示「云端书需要连接桌面端才能阅读」 | 书架与进度保留；明确标为已不支持 |
+| 同步 | 整文件双向（手机 ↔ 桌面端） | 不搬正文，只同步清单与进度 | **不参与任何桌面同步** |
+| 缓存 | 文件本身是数据，不叫缓存 | 零磁盘缓存，正文只在内存待 3 章 | 不加载目录或章节 |
 
-「没连桌面端」不是错误状态，只是少了搬运能力：书架照常打开、本机书照常翻页，云端书标 `需连接`。
+「没连桌面端」不是错误状态，只是少了搬运能力：书架照常打开、本机文件书和书源书照常显示，
+云端书标 `需连接`。书源书从 `sourceId` 识别，桌面云端记录不会携带这个身份。
+
+## 书籍下载（4.10.0）
+
+固定站点 `https://www.qishuxia.com/`，首页与设置均有「书籍下载」入口。
+分类取首页导航链接，排行保留分类及周 / 月 / 总分组，下一页仅采用网页提供的链接；不推测章节或分页接口。
+详情页公开的 TXT 下载后按详情标题生成安全名称，经 `BookImporter` 规范化 UTF-8、正文哈希去重、原子写入私有文件。
+同名不同正文按哈希分别保存；下载记录没有 `sourceId`，是可离线阅读和同步的普通本机书。
+
+请求仅允许同一 HTTPS 主机（含重定向），最多 5 次请求；连接与读超时各 10 秒，总读取预算 60 秒。
+目录页最大 2MiB、内存最多缓存 8 页，TXT 原始与 UTF-8 转码后均限 30MiB。
+忽略下载响应中不可靠的字符集与文件名，严格 UTF-8 失败回退 GB18030；HTML、空内容和二进制均拒绝导入。
+可取消和重试；取消网络读取最多等待当前读超时。网站可能返回 403 或 HTML 验证页面，此时提示失败，不绕过验证、不复制浏览器 Cookie。
+
+旧 `sourceId` 字段保留用于解码和同步隔离；旧书架、进度及磁盘上的书源 JSON 不删除，但没有任何执行引擎或导入入口。
 
 ## 本机导入
 
@@ -61,7 +77,8 @@ TXT / Markdown 单本上限 30MB、EPUB 200MB。
 
 合并只有一条规则：**`updatedAt` 新的一方赢，字段浅合并**，不会用空值抹掉对端已有的信息。写入分三层，
 任何一层断开都不丢：内存（滚动即刻更新）→ 本地磁盘（600ms 防抖写 `library/progress.json`）→
-桌面端（1.5s 节流 POST `/api/progress`，失败进 `pending.json` 下次补写）。
+桌面端（1.5s 节流 POST `/api/progress`，失败进 `pending.json` 下次补写）。未配置桌面端或客户端创建失败
+也按「待补写」处理，不抛未捕获异常；本机 EPUB / 漫画可以离线继续阅读。
 
 **漫画按「话」对齐**：`chapter` / `chapterIndex` / `windowBase` / `paraIndex` 都写话序号，
 `percent = (话下标 + 页下标 / 本话页数) / 话总数 × 100`（`core/ComicProgress.kt`）。话内页号不进
@@ -73,6 +90,7 @@ TXT / Markdown 单本上限 30MB、EPUB 200MB。
 | --- | --- | --- |
 | 本机书正文 | ✅ `books/<id>.txt` / `<id>.epub` | 这就是数据本身，不是缓存 |
 | 云端文章节 | ❌ | `ChapterMemoryCache` 只留最近 3 章 |
+| 固定下载目录 | ❌ | 最多 8 页 HTML 留在内存 |
 | 漫画图片 / 封面 | ❌ | Coil 内存缓存（≤堆的 15%），`diskCache(null)` 不写 `cacheDir` |
 
 自证靠读数：设置页「存储」里的**磁盘缓存**直接读 `cacheDir` 的实际大小，必须恒为 0，旁边挂
@@ -91,7 +109,9 @@ EPUB 由 [Readium](https://github.com/readium/kotlin-toolkit) 渲染，Compose �
 - `data/EpubLibrary.kt` 负责「落盘文件 → `Publication`」，按书 id 只留一份，离开阅读页时关闭
 - `ui/book/EpubHostFragment.kt` 用 `EpubNavigatorFactory` 生成子 Fragment（**在 `super.onCreate` 前设置工厂**，
   否则旋屏恢复时拿不到）；
-- `ui/book/EpubReaderScreen.kt` 通过 `FragmentContainerView`（固定 id `epub_container`）把宿主挂进 Compose
+- `ui/book/EpubReaderScreen.kt` 通过 `FragmentContainerView`（固定 id `epub_container`）把宿主挂进 Compose；
+  顶部导航栏位于正文上方，不覆盖 Readium 内容；正文容器按 `PageContentMaxWidth` 居中，
+  页边距按容器宽度换算，首次排版读取设置中的字号、行距与页边距
 - 阅读位置：本机 `files/library/epub-progress.json` 存 `href` / `progression` / `totalProgression`（精确到章内），
   同时把全书百分比写进 `progress.json` 参与双端同步——桌面端只有百分比、没有 `href`，按比例落位
 - 位置写盘：宿主 Fragment 用 `viewLifecycleOwner.lifecycleScope` 订阅 `EpubNavigatorFragment.currentLocator`，
@@ -195,22 +215,15 @@ keystore 与口令不入库：CI 从仓库 secrets 的 `FOLIO_KEYSTORE_BASE64` �
 
 ## 测试
 
-共 194 项，`./gradlew testDebugUnitTest` 一次跑完。`LanIntegrationTest` 21 项**真的起一个桌面端服务**
-（ping / 清单 / 下载 / 分块上传 / 漫画取图 / 进度回写 / 错误访问码 / UDP 发现，
-以及设备流的心跳建档 / 推书下载与 sha1 校验 / 过期清扫 / 唯一副本拒绝 / 快照上报），
-缺 `node` 或 UDP 45678 被占用时跳过、不算失败；其余是纯函数与协议测试：
-`CommandExecutorTest` 18、`SyncDiffTest` 13、`ProgressMergerTest` 11、`TextParserTest` 10、
-`SnapshotThrottleTest` 10、`ProgressCodecTest` 8、`MarkSyncTest` 8、`TextDecoderTest` 7、
-`BookImporterTest` 10（含 EPUB 识别 / 原字节落盘 / 去重）、`ChapterMemoryCacheTest` 7（含「读四章不产生任何磁盘文件」）、
-`FontCatalogTest` 7、`FontStoreTest` 7、`ComicProgressTest` 6、`DeviceHeadersTest` 6、
-`MarkStoreTest` 6、`TextSearchTest` 6、`HashUtilsTest` 5、`ShelfSectionsTest` 5、
-`LocalBookFormatTest` 5（`format` 序列化与旧 JSON 兼容）、
-`DeviceChannelTest` 5、`SyncEngineCloudTest` 5、`ComicPageKeyTest` 4、`DeleteConfirmQueueTest` 4。
+执行 `./gradlew testDebugUnitTest assembleDebug` 验证。测试数量以 Gradle XML 报告为准，避免维护过期的手工统计。
+`BookCatalogTest` 覆盖分类、三周期榜单、详情、下一页、字符集误报、HTML 拒绝、同源限制、安全文件名和普通本机导入去重。
+`SourceBookIsolationTest` 与 `SourceProgressIsolationTest` 保留历史数据及同步隔离回归，书源执行器相关测试已随功能移除。
+其他测试继续覆盖本机导入、阅读进度、局域网同步、漫画、EPUB 和阅读器正文；局域网集成测试缺少环境时会跳过。
 
 ## 数据位置
 
-`files/library/` 下四份 json：书架真相 `books.json`、进度 `progress.json`、待补写 `pending.json`、每本书的 `sync-state.json`；
-EPUB 的阅读位置单独存 `epub-progress.json`；
+`files/library/` 保存书架真相 `books.json`、进度 `progress.json`、待补写 `pending.json`、每本书的 `sync-state.json`，
+旧版遗留的书源清单 `sources.json` 和替换规则 `source-rules.json`；EPUB 的阅读位置单独存 `epub-progress.json`；
 本机正文在 `files/books/<id>.txt`（EPUB 为 `<id>.epub`，导入中为 `.txt.part` / `.epub.part`），字体在 `files/fonts/<id>.<ttf|otf>`（清单 `installed.json`，
 目录缓存在 `files/library/font-catalog.json`），设置在 `shared_prefs/folio_settings.xml`。
 `cacheDir` 下没有 Folio 的文件 —— 这是红线，不是巧合。从 2.5 升上来时 `Migration` 会把老
@@ -234,11 +247,15 @@ EPUB 的阅读位置单独存 `epub-progress.json`；
 - 正文与排版预览都走 `ui/FontFamilies.kt`：按「路径 + 大小 + mtime」缓存最近 4 款 FontFamily，
   文件被删或解析失败时回落到系统字体
 
-## UI 架构（4.0.0 / Cupertino）
+## UI 架构（4.8.1 / Cupertino）
 
 界面层统一用 [compose-cupertino](https://github.com/alexzhirkevich/compose-cupertino)（iOS 风格的 Compose 组件库）：
 按钮、搜索框、分段控件、开关、滑杆、弹窗、加载指示器都用它的 `Cupertino*` 组件，色板仍是纸 / 墨 / 朱
-（`ui/Theme.kt`），圆角 10–28dp，强调色只出现在进度、开关与当前项。不再使用 Miuix / Material3 组件。
+（`ui/Theme.kt`），强调色只出现在进度、开关与当前项。不再使用 Miuix / Material3 组件。
+
+4.8.1 起，布局尺寸集中在 `ui/Dimens.kt`，页面骨架、顶栏、分组卡片、分段控件、筛选胶囊、
+开关、滑杆、空态与加载态由 `ui/UiKit.kt` 提供。主要触控目标不小于 44dp；常规页面内容最宽 840dp，
+书架最宽 1120dp，底部面板 720dp，确认弹窗 360dp，小说与漫画控件列 680dp。
 
 页面导航用 [Voyager](https://github.com/adrielcafe/voyager)：`ui/FolioNav.kt` 里一个 `Navigator` + `SlideTransition`，
 每个页面是 `Screen` 对象，跨页共享状态放在应用级 `ui/session/SessionStore.kt`，
@@ -249,14 +266,18 @@ EPUB 的阅读位置单独存 `epub-progress.json`；
 
 | 文件 | 职责 |
 | --- | --- |
-| `ui/FolioNav.kt` | 导航栈：书架 / 小说 / 漫画 / EPUB / 设置 / 同步 / 字体商店 |
+| `ui/FolioNav.kt` | 导航栈：书架 / 小说 / 漫画 / EPUB / 设置 / 同步 / 字体商店 / 书籍下载 |
+| `ui/Dimens.kt` | 页面、卡片、面板、触控与阅读器的统一布局令牌 |
+| `ui/UiKit.kt` | 共享页面骨架、顶栏、分组卡片、表单控件与状态组件 |
 | `ui/session/SessionStore.kt` | 应用级状态：书架、阅读、同步、落盘、网络 |
 | `ui/model/ScreenModels.kt` | 各页面的 Voyager `ScreenModel` |
 | `ui/ReaderScreen.kt` | 阅读页：浮动 HUD、点击 / 音量键翻页、滚动与翻页双模式切换 |
 | `ui/reader/ReaderPager.kt` | 翻页模式：按章用 `TextMeasurer` 分页，超长段落按行切分，页脚显示页码 |
 | `ui/reader/*Sheet.kt` | 目录 / 搜索 / 痕迹 / 排版四套面板 |
 | `ui/book/EpubReaderScreen.kt` | EPUB：Compose 外壳 + Readium Fragment |
-| `ui/ShelfScreen.kt` | 书架：毛玻璃顶栏 + 折叠大标题、横滚胶囊筛选、按宽度自适应的封面墙 |
+| `ui/ShelfScreen.kt` | 书架：共享顶栏、横滚胶囊筛选、按宽度自适应的封面墙 |
+| `ui/DownloadScreen.kt` | 固定目录、详情、TXT 下载与阅读入口 |
+| `ui/NoticeScreen.kt` | 公告中心：加载、空态、错误、已读与刷新 |
 | `ui/SettingsScreen.kt` | 设置：六组分组卡片（连接 / 同步 / 排版 / 翻页 / 外观 / 本机），开关 / 滑杆 / 分段 |
 | `ui/SyncStatusScreen.kt` | 同步报告：状态卡、逐本账本、等宽诊断 |
 | `ui/FontStoreScreen.kt` | 字体商店：已安装列表 + 目录卡片、下载进度、真字形预览 |
@@ -265,8 +286,9 @@ EPUB 的阅读位置单独存 `epub-progress.json`；
 阅读方式存在 `folio_settings.xml` 的 `reading_mode`（`scroll` / `paged`），默认滚动。
 翻页模式只对「当前章」分页，四十多万段的长篇也不会在打开时整本排版；
 分页随字号 / 行距 / 页边距 / 屏幕尺寸变化自动重算。
-宽屏（平板 / 横屏）上正文列最宽 `ReaderColumn = 680dp`，多出来的宽度均分到左右；
-滚动模式的手势区仍是整屏，翻页模式的分页宽度按收窄后的列宽计算。
+宽屏（平板 / 横屏）上正文与浮动控件列最宽 `ReaderColumn = 680dp`，多出来的宽度均分到左右；
+滚动模式的手势区仍是整屏，翻页模式的分页宽度按收窄后的列宽计算。控件展开时，
+正文底部预留对应空间，错误提示与底部动作栏使用同一组阅读器安全边距。
 
 ## 已知限制
 

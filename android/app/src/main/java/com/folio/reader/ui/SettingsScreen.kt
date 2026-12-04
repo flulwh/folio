@@ -60,7 +60,6 @@ import io.github.alexzhirkevich.cupertino.CupertinoSlider
 import io.github.alexzhirkevich.cupertino.CupertinoSwitch
 import io.github.alexzhirkevich.cupertino.CupertinoText
 import io.github.alexzhirkevich.cupertino.CupertinoTextField
-import io.github.alexzhirkevich.cupertino.CupertinoTopAppBar
 import io.github.alexzhirkevich.cupertino.ExperimentalCupertinoApi
 import io.github.alexzhirkevich.cupertino.icons.CupertinoIcons
 import io.github.alexzhirkevich.cupertino.icons.outlined.ChevronBackward
@@ -97,6 +96,7 @@ fun SettingsScreen(
     onBack: (() -> Unit)?,
     onOpenSyncStatus: () -> Unit,
     onOpenFontStore: () -> Unit,
+    onOpenSources: () -> Unit,
     onOpenNotices: () -> Unit,
     bottomBar: @Composable () -> Unit = {},
 ) {
@@ -118,14 +118,11 @@ fun SettingsScreen(
         if (state.token != tokenText) tokenText = state.token
     }
 
-    CupertinoScaffold(
+    FolioPageScaffold(
+        title = "设置",
         modifier = Modifier.fillMaxSize(),
-        topBar = { SettingsTopBar(onBack = onBack) },
+        onBack = onBack,
         bottomBar = bottomBar,
-        containerColor = scheme.systemBackground,
-        appBarsBlurAlpha = FolioAppBarAlpha,
-        appBarsBlurRadius = FolioAppBarBlurRadius,
-        hasNavigationTitle = true,
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -216,7 +213,7 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .clickable(enabled = !state.searching) { vm.discover { } }
                                             .padding(horizontal = 4.dp, vertical = 6.dp),
-                                        fontSize = 12.5.sp,
+                                        fontSize = 13.sp,
                                         color = if (state.searching) scheme.tertiaryLabel else scheme.accent,
                                         maxLines = 1,
                                     )
@@ -242,7 +239,7 @@ fun SettingsScreen(
                                             state.connection.label
                                         },
                                         modifier = Modifier.weight(1f),
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.sp,
                                         color = scheme.secondaryLabel,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
@@ -265,13 +262,13 @@ fun SettingsScreen(
                                         CupertinoText(
                                             text = url,
                                             modifier = Modifier.weight(1f),
-                                            fontSize = 12.5.sp,
+                                            fontSize = 13.sp,
                                             fontFamily = FontFamily.Monospace,
                                             color = scheme.label,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        CupertinoText(text = "填入", fontSize = 11.5.sp, color = scheme.accent)
+                                        CupertinoText(text = "填入", fontSize = 12.sp, color = scheme.accent)
                                     }
                                 }
                             }
@@ -280,7 +277,7 @@ fun SettingsScreen(
                                 CupertinoText(
                                     text = "桌面端要开着「局域网面板」；端口在桌面端「设置 → 网络」里。",
                                     modifier = Modifier.fillMaxWidth(),
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     color = scheme.secondaryLabel,
                                 )
                             }
@@ -586,14 +583,14 @@ fun SettingsScreen(
                                 Column {
                                     CupertinoText(
                                         text = state.connectionDetail.ifBlank { "还没有连过桌面端" },
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.sp,
                                         fontFamily = FontFamily.Monospace,
                                         color = scheme.secondaryLabel,
                                     )
                                     Spacer(Modifier.height(6.dp))
                                     CupertinoText(
                                         text = "连接状态：${state.connection.label}",
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.sp,
                                         fontFamily = FontFamily.Monospace,
                                         color = scheme.secondaryLabel,
                                     )
@@ -615,9 +612,30 @@ fun SettingsScreen(
                 }
             }
 
+            /* ---------------- 独立书源 ---------------- */
+            item("sources") {
+                Reveal(index = 6) {
+                    CupertinoSection(style = SectionStyle.InsetGrouped, title = sectionTitle("书籍下载")) {
+                        Item(key = "source-center") {
+                            SectionLink(
+                                onClick = onOpenSources,
+                                caption = {
+                                    CupertinoText(
+                                        text = "奇书网公开 TXT，下载到本机离线阅读",
+                                        fontSize = 12.sp,
+                                    )
+                                },
+                            ) {
+                                CupertinoText(text = "书籍下载", fontSize = 17.sp, color = scheme.label)
+                            }
+                        }
+                    }
+                }
+            }
+
             /* ---------------- 公告 ---------------- */
             item("notices") {
-                Reveal(index = 6) {
+                Reveal(index = 7) {
                     CupertinoSection(style = SectionStyle.InsetGrouped, title = sectionTitle("公告")) {
                         Item(key = "notice-center") {
                             SectionLink(
@@ -700,39 +718,6 @@ fun SettingsScreen(
     }
 }
 
-/* ---------------- 页头 ---------------- */
-
-/** 顶栏：实色底、标题常显；从设置页 push 进来时才画返回箭头。 */
-@OptIn(ExperimentalCupertinoApi::class)
-@Composable
-private fun SettingsTopBar(onBack: (() -> Unit)?) {
-    val scheme = CupertinoTheme.colorScheme
-    CupertinoTopAppBar(
-        title = { CupertinoText(text = "设置", maxLines = 1) },
-        colors = folioTopBarColors(),
-        navigationIcon = {
-            if (onBack != null) {
-                val source = remember { MutableInteractionSource() }
-                Box(
-                    Modifier
-                        .padding(start = PageMargin)
-                        .pressScale(source, pressedScale = 0.92f)
-                        .size(42.dp)
-                        .clickable(interactionSource = source, indication = null, onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CupertinoIcon(
-                        imageVector = CupertinoIcons.Outlined.ChevronBackward,
-                        contentDescription = "返回",
-                        modifier = Modifier.size(22.dp),
-                        tint = scheme.accent,
-                    )
-                }
-            }
-        },
-    )
-}
-
 /* ---------------- Section 内的行 ---------------- */
 
 /** Section 里的普通整行：内容自己排，外层只提供卡片内边距。 */
@@ -743,11 +728,7 @@ private fun SectionScope.Item(key: String, content: @Composable () -> Unit) {
 }
 
 private fun sectionTitle(text: String): @Composable () -> Unit = {
-    CupertinoText(
-        text = text,
-        fontSize = 13.sp,
-        color = CupertinoTheme.colorScheme.secondaryLabel,
-    )
+    FolioSectionTitle(text)
 }
 
 @OptIn(ExperimentalCupertinoApi::class)
@@ -758,19 +739,7 @@ private fun SectionScope.SwitchItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    val scheme = CupertinoTheme.colorScheme
-    SectionItem(
-        trailingContent = {
-            CupertinoSwitch(checked = checked, onCheckedChange = onCheckedChange)
-        },
-        title = {
-            Column {
-                CupertinoText(text = title, fontSize = 17.sp, color = scheme.label)
-                Spacer(Modifier.height(2.dp))
-                CupertinoText(text = summary, fontSize = 13.sp, color = scheme.secondaryLabel)
-            }
-        },
-    )
+    FolioSwitchItem(title, summary, checked, onCheckedChange)
 }
 
 @OptIn(ExperimentalCupertinoApi::class)
@@ -783,30 +752,7 @@ private fun SectionScope.SliderItem(
     minValue: Float,
     maxValue: Float,
 ) {
-    val scheme = CupertinoTheme.colorScheme
-    SectionItem(title = {
-        Column(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CupertinoText(
-                    text = title,
-                    modifier = Modifier.weight(1f),
-                    fontSize = 17.sp,
-                    color = scheme.label,
-                )
-                CupertinoText(
-                    text = valueLabel,
-                    fontSize = 15.sp,
-                    color = scheme.secondaryLabel,
-                )
-            }
-            CupertinoSlider(
-                value = value,
-                onValueChange = onValueChange,
-                valueRange = minValue..maxValue,
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            )
-        }
-    })
+    FolioSliderItem(title, valueLabel, value, onValueChange, minValue, maxValue)
 }
 
 /** 下拉用 Cupertino 分段控件代替：选项少，点一下就切。 */
@@ -821,19 +767,11 @@ private fun SegmentedRow(
     Column(Modifier.fillMaxWidth()) {
         CupertinoText(text = title, fontSize = 17.sp, color = scheme.label)
         Spacer(Modifier.height(8.dp))
-        CupertinoSegmentedControl(
-            selectedTabIndex = selectedIndex,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            options.forEachIndexed { index, label ->
-                CupertinoSegmentedControlTab(
-                    onClick = { onSelect(index) },
-                    isSelected = index == selectedIndex,
-                ) {
-                    CupertinoText(text = label, fontSize = 13.sp)
-                }
-            }
-        }
+        FolioSegmentedControl(
+            options = options,
+            selectedIndex = selectedIndex,
+            onSelect = onSelect,
+        )
     }
 }
 
@@ -880,9 +818,9 @@ private fun ReadingPreview(state: SettingsUiState) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(GroupRadius))
             .background(preset.bg)
-            .border(0.5.dp, preset.line, RoundedCornerShape(8.dp))
+            .border(0.5.dp, preset.line, RoundedCornerShape(GroupRadius))
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         CupertinoText(
@@ -905,7 +843,7 @@ private fun ReadingPreview(state: SettingsUiState) {
             text = "${state.fontSizeSp.roundToInt()}sp · 行距 " +
                 String.format(Locale.US, "%.2f", state.lineHeight) + " · 段距 " +
                 String.format(Locale.US, "%.2f", state.paragraphSpacing),
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
             color = preset.soft,
             maxLines = 1,
@@ -916,48 +854,7 @@ private fun ReadingPreview(state: SettingsUiState) {
 /** 阅读底色：横排色块，选中的那格描朱砂边。 */
 @Composable
 private fun PaletteRow(selectedId: String, onSelect: (String) -> Unit) {
-    val scheme = CupertinoTheme.colorScheme
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        READING_PALETTES.forEach { palette ->
-            val selected = selectedId == palette.id
-            Column(
-                modifier = Modifier.weight(1f).clickable { onSelect(palette.id) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(palette.bg)
-                        .border(
-                            width = if (selected) 2.dp else 0.5.dp,
-                            color = if (selected) scheme.accent else scheme.separator,
-                            shape = RoundedCornerShape(6.dp),
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (selected) {
-                        Box(
-                            Modifier
-                                .size(6.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(scheme.accent)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                CupertinoText(
-                    text = palette.label,
-                    fontSize = 11.sp,
-                    color = if (selected) scheme.accent else scheme.secondaryLabel,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
+    FolioPaletteSelector(selectedId, onSelect)
 }
 
 /** 「上次同步 3 分钟前」；从没同步过就直说。 */

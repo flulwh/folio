@@ -49,9 +49,9 @@ class EpubHostFragment : Fragment() {
             val factory = EpubNavigatorFactory(publication).createFragmentFactory(
                 initialLocator = initialLocator,
                 initialPreferences = EpubPreferences(
-                    fontSize = 19.0,
-                    lineHeight = 1.5,
-                    pageMargins = 0.04,
+                    fontSize = arguments?.getDouble(ARG_FONT_SIZE) ?: 19.0,
+                    lineHeight = arguments?.getDouble(ARG_LINE_HEIGHT) ?: 1.5,
+                    pageMargins = arguments?.getDouble(ARG_PAGE_MARGINS) ?: 0.04,
                     theme = if (dark) Theme.DARK else Theme.LIGHT,
                 ),
             )
@@ -151,6 +151,9 @@ class EpubHostFragment : Fragment() {
         private const val ARG_BOOK_ID = "bookId"
         private const val ARG_DARK = "dark"
         private const val ARG_FRACTION = "initialFraction"
+        private const val ARG_FONT_SIZE = "fontSize"
+        private const val ARG_LINE_HEIGHT = "lineHeight"
+        private const val ARG_PAGE_MARGINS = "pageMargins"
         private const val LOCATOR_SAVE_DELAY_MS = 2000L
 
         /** 进程被回收后的兜底：无法重建的 Readium 导航 Fragment 换成空白 Fragment，避免崩溃。 */
@@ -160,13 +163,22 @@ class EpubHostFragment : Fragment() {
                 else super.instantiate(classLoader, className)
         }
 
-        fun newInstance(bookId: String, dark: Boolean, initialFraction: Double? = null): EpubHostFragment =
-            EpubHostFragment().apply {
-                arguments = Bundle().apply {
-                    putString(ARG_BOOK_ID, bookId)
-                    putBoolean(ARG_DARK, dark)
-                    if (initialFraction != null) putDouble(ARG_FRACTION, initialFraction)
-                }
+        fun newInstance(
+            bookId: String,
+            dark: Boolean,
+            initialFraction: Double? = null,
+            fontSize: Double = 19.0,
+            lineHeight: Double = 1.5,
+            pageMargins: Double = 0.04,
+        ): EpubHostFragment = EpubHostFragment().apply {
+            arguments = Bundle().apply {
+                putString(ARG_BOOK_ID, bookId)
+                putBoolean(ARG_DARK, dark)
+                if (initialFraction != null) putDouble(ARG_FRACTION, initialFraction)
+                putDouble(ARG_FONT_SIZE, fontSize)
+                putDouble(ARG_LINE_HEIGHT, lineHeight)
+                putDouble(ARG_PAGE_MARGINS, pageMargins)
             }
+        }
     }
 }

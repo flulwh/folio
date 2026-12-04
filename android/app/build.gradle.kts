@@ -12,6 +12,8 @@ android {
         applicationId = "com.folio.reader"
         minSdk = 26
         targetSdk = 35
+        // 4.8.1：统一安卓页面、卡片、触控、阅读器 HUD 与宽屏布局（versionCode 37）。
+        // 4.8.0：安卓独立书源中心、Legado 规则与脚本执行、小说 / 漫画按需阅读（versionCode 36）。
         // 4.7.5：修复小说目录点章节没反应——章节 Row 漏了 .clickable，
         //        onSelect 一路传到 switchChapter 都没接上（versionCode 35）。
         // 4.7.4：漫画续读页号不再错一页（百分比统一 0 基、按同步进度判新旧），
@@ -35,8 +37,8 @@ android {
         //        设置 / 同步改底部 Tab Bar（versionCode 23）。
         // 4.0.0：界面换 Cupertino、导航换 Voyager、图片换 Coil/Telephoto、新增 EPUB（versionCode 22）。
         // 3.6.1：Release 构建必须带签名，关闭 allowBackup（versionCode 21）。
-        versionCode = 35
-        versionName = "4.7.5"
+        versionCode = 39
+        versionName = "4.10.0"
         vectorDrawables.useSupportLibrary = true
         // 只保留中英两套库字符串：AndroidX / Readium 自带六十多种语言，
         // 这个 App 的界面只有中文，多出来的 arsc 条目纯属占体积。
@@ -153,6 +155,15 @@ dependencies {
     // 不再引 WorkManager（省一个常驻依赖，也省掉系统调度带来的不可控时机）。
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    // Miuix：HyperOS（小米澎湃）风格 Compose 组件库，KernelSU / KSU 管理器同款。
+    // 锁 0.5.2：它的 compose 依赖是 1.9.0、kotlin-stdlib 2.2.20，和本项目的
+    // BOM 2025.06.01 / Kotlin 2.2.0 对得上；0.6 以后升到 Kotlin 2.2.21 + Compose 1.9.3，
+    // 0.8 以后升到 Kotlin 2.3（2.2 编译器读不了它的元数据），升级要连带升工具链。
+    implementation("top.yukonga.miuix.kmp:miuix:0.5.2")
+    // 图标：Miuix 自带的图标只有四十来个（书、书签、铃铛都不在里面），
+    // 缺的那几个用 Material 的矢量图标补，R8 会把没用到的剔掉。
+    implementation("androidx.compose.material:material-icons-extended:1.7.8")
+
     // ---- 4.0.0 重构引入的现成库（不自己写 UI 组件与算法）----
     // compose-cupertino：iOS 风格 Compose 组件（替代 Miuix / Material3 / 自研 HyperKit）。
     implementation("io.github.alexzhirkevich:cupertino:0.1.0-alpha04")
@@ -165,6 +176,9 @@ dependencies {
     implementation("cafe.adriel.voyager:voyager-navigator:1.1.0-beta03")
     implementation("cafe.adriel.voyager:voyager-screenmodel:1.1.0-beta03")
     implementation("cafe.adriel.voyager:voyager-transitions:1.1.0-beta03")
+    // 固定书籍下载目录的 HTML 解析，不执行脚本。
+    implementation("org.jsoup:jsoup:1.24.1")
+
     // Readium：EPUB 解析、排版、分页、目录（只用于真 EPUB，本机专用）。
     implementation("org.readium.kotlin-toolkit:readium-shared:3.1.2")
     implementation("org.readium.kotlin-toolkit:readium-streamer:3.1.2")

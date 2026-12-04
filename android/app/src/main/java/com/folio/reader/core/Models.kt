@@ -103,11 +103,19 @@ data class LocalBook(
     val comicPage: Int? = null,
     /** [comicPage] 的落盘时间；没有这个字段的老数据按 0 处理（优先信同步进度）。 */
     val comicPageAt: Long = 0L,
+    /** 安卓本机书源 id；存在时搜索、目录和正文都由手机直接抓取。 */
+    val sourceId: String? = null,
+    /** 书源里的书籍地址。 */
+    val sourceBookUrl: String? = null,
+    /** 加书架时的书源名，书源被删后仍可显示来源。 */
+    val sourceName: String? = null,
 ) {
     /** 桌面端那侧的类别；没同步过时按 local 处理（手机导入的都是本地 txt）。 */
     val kind: String get() = remoteKind ?: BookKind.LOCAL
 
     val isCloud: Boolean get() = kind == BookKind.CLOUD
+
+    val isSourceBook: Boolean get() = !sourceId.isNullOrBlank()
 
     val isComic: Boolean get() = type == BookType.COMIC
 
@@ -144,6 +152,9 @@ data class LocalBook(
         remoteId?.let { json.put("remoteId", it) }
         comicPage?.let { json.put("comicPage", it) }
         if (comicPageAt > 0L) json.put("comicPageAt", comicPageAt)
+        sourceId?.let { json.put("sourceId", it) }
+        sourceBookUrl?.let { json.put("sourceBookUrl", it) }
+        sourceName?.let { json.put("sourceName", it) }
         return json
     }
 
@@ -175,12 +186,14 @@ data class LocalBook(
             val declaredOrigin = json.optString("origin").trim()
             val origin = if (declaredOrigin.isEmpty()) fallbackOrigin else Origin.fromWire(declaredOrigin)
             val hash = json.optString("contentHash").trim()
+            val sourceId = json.optString("sourceId")
+                .takeIf { origin == Origin.LOCAL && it.isNotBlank() && it != "null" }
             return LocalBook(
                 id = id,
                 title = title.ifBlank { "未命名" },
                 author = author.takeIf { it.isNotBlank() && it != "null" },
                 origin = origin,
-                remoteKind = json.optString("kind").ifBlank { json.optString("remoteKind") }
+                remoteKind = if (sourceId != null) BookKind.LOCAL else json.optString("kind").ifBlank { json.optString("remoteKind") }
                     .takeIf { it.isNotBlank() && it != "null" },
                 type = BookType.fromWire(json.optString("type").ifBlank { "0" }),
                 contentHash = hash.takeIf { it.length == 40 },
@@ -194,13 +207,16 @@ data class LocalBook(
                 remoteId = json.optString("remoteId").takeIf { it.isNotBlank() && it != "null" },
                 addedAt = json.optLong("addedAt", 0L),
                 lastReadAt = json.optLong("lastReadAt", 0L),
-                syncState = SyncState.fromWire(json.optString("syncState")),
+                syncState = if (sourceId != null) SyncState.EXCLUDED else SyncState.fromWire(json.optString("syncState")),
                 comicPage = if (json.has("comicPage") && !json.isNull("comicPage")) {
                     json.optInt("comicPage").coerceAtLeast(0)
                 } else {
                     null
                 },
                 comicPageAt = json.optLong("comicPageAt", 0L).coerceAtLeast(0L),
+                sourceId = sourceId,
+                sourceBookUrl = if (sourceId != null) json.optString("sourceBookUrl").takeIf { it.isNotBlank() && it != "null" } else null,
+                sourceName = if (sourceId != null) json.optString("sourceName").takeIf { it.isNotBlank() && it != "null" } else null,
             )
         }
 

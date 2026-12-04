@@ -58,7 +58,11 @@ class ProgressSync(
      * 让调用方保留「进度先存在手机里」的提示，而不是假装同步成功。
      */
     fun sync(): Report {
-        val client = clientProvider()
+        val client = try {
+            clientProvider()
+        } catch (err: Exception) {
+            return Report(reachable = false, message = "连不上桌面端，进度先存在本机")
+        }
         val state = try {
             client.fetchState()
         } catch (err: Exception) {
@@ -82,6 +86,7 @@ class ProgressSync(
         val adoptedIds = mutableSetOf<String>()
         for ((remoteId, remoteEntry) in remote) {
             val book = byRemoteId[remoteId]
+            if (book?.isSourceBook == true) continue
             val localId = book?.id ?: remoteId
             val incoming = remoteEntry.withId(localId)
             val current = next[localId]
@@ -102,6 +107,7 @@ class ProgressSync(
         var failed = 0
         for ((localId, entry) in next) {
             val book = byLocalId[localId]
+            if (book?.isSourceBook == true) continue
             val remoteId = book?.remoteId ?: localId
             if (remoteId !in remoteBookIds) continue
             val remoteEntry = remote[remoteId]
@@ -135,8 +141,9 @@ class ProgressSync(
      * @return true 表示桌面端已接受
      */
     fun push(book: LocalBook, entry: ProgressEntry): Boolean {
+        if (book.isSourceBook) return true
         val id = book.remoteId ?: book.id
-        val result = post(clientProvider(), book, id, entry)
+        val result = post(book, id, entry)
         return when (result) {
             PushResult.DONE -> {
                 markDone(book.id)
@@ -170,8 +177,9 @@ class ProgressSync(
             val entry = all[id]
             if (entry == null) continue
             val book = books.findById(id)
+            if (book?.isSourceBook == true) continue
             val targetId = book?.remoteId ?: id
-            when (post(clientProvider(), book, targetId, entry)) {
+            when (post(book, targetId, entry)) {
                 PushResult.DONE -> pushed += 1
                 PushResult.GONE -> Unit
                 PushResult.FAILED -> {
@@ -197,11 +205,20 @@ class ProgressSync(
     private enum class PushResult { DONE, GONE, FAILED }
 
     private fun post(
+        book: LocalBook?,
+        remoteId: String,
+        entry: ProgressEntry,
+    ): PushResult = runCatching {
+        post(clientProvider(), book, remoteId, entry)
+    }.getOrDefault(PushResult.FAILED)
+
+    private fun post(
         client: FolioClient,
         book: LocalBook?,
         remoteId: String,
         entry: ProgressEntry,
     ): PushResult {
+        if (book?.isSourceBook == true) return PushResult.GONE
         val kind = book?.kind
             ?: if (entry.chapter != null || entry.windowBase != null) BookKind.CLOUD else BookKind.LOCAL
         return try {

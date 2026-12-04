@@ -41,7 +41,6 @@ import io.github.alexzhirkevich.cupertino.CupertinoIcon
 import io.github.alexzhirkevich.cupertino.CupertinoNavigationTitle
 import io.github.alexzhirkevich.cupertino.CupertinoScaffold
 import io.github.alexzhirkevich.cupertino.CupertinoText
-import io.github.alexzhirkevich.cupertino.CupertinoTopAppBar
 import io.github.alexzhirkevich.cupertino.ExperimentalCupertinoApi
 import io.github.alexzhirkevich.cupertino.icons.CupertinoIcons
 import io.github.alexzhirkevich.cupertino.icons.outlined.ChevronBackward
@@ -66,14 +65,11 @@ fun SyncStatusScreen(
     val books = remember(state.books) { state.books.distinctBy { it.id } }
     val scheme = CupertinoTheme.colorScheme
 
-    CupertinoScaffold(
+    FolioPageScaffold(
+        title = "同步",
         modifier = Modifier.fillMaxSize(),
-        topBar = { SyncTopBar(onBack = onBack) },
+        onBack = onBack,
         bottomBar = bottomBar,
-        containerColor = scheme.systemGroupedBackground,
-        appBarsBlurAlpha = FolioAppBarAlpha,
-        appBarsBlurRadius = FolioAppBarBlurRadius,
-        hasNavigationTitle = true,
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -81,6 +77,7 @@ fun SyncStatusScreen(
                 top = padding.calculateTopPadding(),
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item("nav-title") {
                 CupertinoNavigationTitle {
@@ -193,7 +190,6 @@ fun SyncStatusScreen(
                         SyncBookRow(
                             book = books[index],
                             state = state,
-                            isLast = index == books.lastIndex,
                             onRetry = { vm.retrySync(books[index]) },
                         )
                     }
@@ -219,49 +215,10 @@ fun SyncStatusScreen(
     }
 }
 
-@OptIn(ExperimentalCupertinoApi::class)
-@Composable
-private fun SyncTopBar(onBack: (() -> Unit)?) {
-    val scheme = CupertinoTheme.colorScheme
-    CupertinoTopAppBar(
-        title = { CupertinoText(text = "同步", maxLines = 1) },
-        colors = folioTopBarColors(),
-        navigationIcon = {
-            if (onBack != null) {
-                val source = remember { MutableInteractionSource() }
-                Box(
-                    Modifier
-                        .padding(start = PageMargin)
-                        .pressScale(source)
-                        .size(42.dp)
-                        .clickable(interactionSource = source, indication = null, onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CupertinoIcon(
-                        imageVector = CupertinoIcons.Outlined.ChevronBackward,
-                        contentDescription = "返回",
-                        modifier = Modifier.size(22.dp),
-                        tint = scheme.accent,
-                    )
-                }
-            }
-        },
-    )
-}
-
 /** iOS inset grouped 卡片：白底、10dp 圆角、页面 16dp 缩进。 */
 @Composable
 private fun IosCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val scheme = CupertinoTheme.colorScheme
-    Column(modifier.fillMaxWidth().padding(horizontal = PageMargin)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(GroupRadius))
-                .background(scheme.secondarySystemGroupedBackground),
-            content = content,
-        )
-    }
+    FolioGroupCard(modifier = modifier, content = content)
 }
 
 /** 分组标题：13sp 次要灰，iOS 分组头。 */
@@ -273,30 +230,13 @@ fun GroupLabel(
     inset: androidx.compose.ui.unit.Dp = PageMargin,
     topGap: androidx.compose.ui.unit.Dp = 22.dp,
 ) {
-    val scheme = CupertinoTheme.colorScheme
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(start = inset, end = inset, top = topGap, bottom = LabelGap),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CupertinoText(
-            text = text,
-            modifier = Modifier.weight(1f),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = scheme.secondaryLabel,
-            maxLines = 1,
-        )
-        if (trailing != null) {
-            CupertinoText(
-                text = trailing,
-                fontSize = 13.sp,
-                color = scheme.secondaryLabel,
-                maxLines = 1,
-            )
-        }
-    }
+    FolioSectionHeader(
+        text = text,
+        modifier = modifier,
+        trailing = trailing,
+        inset = inset,
+        topGap = topGap,
+    )
 }
 
 @Composable
@@ -327,7 +267,7 @@ private fun StatDivider() {
 }
 
 @Composable
-private fun SyncBookRow(book: Book, state: ShelfUiState, isLast: Boolean, onRetry: () -> Unit) {
+private fun SyncBookRow(book: Book, state: ShelfUiState, onRetry: () -> Unit) {
     val scheme = CupertinoTheme.colorScheme
     val syncState = state.stateOf(book)
     val reason = state.reasonOf(book)
@@ -419,12 +359,7 @@ private fun SyncBookRow(book: Book, state: ShelfUiState, isLast: Boolean, onRetr
                         CupertinoText(text = "$percent%", fontSize = 12.sp, color = scheme.secondaryLabel)
                     }
                 }
-                if (!isLast) {
-                    CupertinoHorizontalDivider(
-                        modifier = Modifier.fillMaxWidth().padding(start = RowInset),
-                        color = scheme.separator,
-                    )
-                }
+
             }
         }
     }

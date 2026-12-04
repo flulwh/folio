@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,6 +32,8 @@ import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.commitNow
 import com.folio.reader.R
+import com.folio.reader.ui.MinTouchTarget
+import com.folio.reader.ui.PageContentMaxWidth
 import com.folio.reader.ui.model.EpubModel
 import com.folio.reader.ui.readingPalette
 import io.github.alexzhirkevich.cupertino.CupertinoActivityIndicator
@@ -57,54 +61,21 @@ fun EpubReaderScreen(model: EpubModel, onBack: () -> Unit) {
     val palette = readingPalette(settings.themePreset)
     val activity = LocalContext.current as? FragmentActivity
 
-    Box(Modifier.fillMaxSize().background(palette.bg)) {
-        val book = state.book
-        when {
-            state.error != null -> EpubError(
-                message = state.error.orEmpty(),
-                onRetry = { book?.let(vm::openEpub) },
-                ink = palette.ink,
-                soft = palette.soft,
-            )
-
-            book == null || state.loading || activity == null -> Box(
-                Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                CupertinoActivityIndicator(size = 28.dp, color = palette.soft)
-            }
-
-            else -> {
-                AndroidView(
-                    factory = { ctx ->
-                        FragmentContainerView(ctx).apply {
-                            id = R.id.epub_container
-                            // post：等视图挂到窗口上再提交事务，否则找不到容器 id
-                            post { installHost(activity, book.id, palette.isDark, state.initialFraction) }
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
-                DisposableEffect(book.id) {
-                    onDispose { removeHost(activity) }
-                }
-            }
-        }
-
-        // 顶栏常驻：Readium 的 WebView 没有原生返回键，返回入口必须一直可见。
-        // 形态是 iOS 紧凑导航栏：44dp 高、居中 17sp 标题、底部发丝线。
+    Column(Modifier.fillMaxSize().background(palette.bg)) {
         Column(
             modifier = Modifier
+                .widthIn(max = PageContentMaxWidth)
                 .fillMaxWidth()
+                .align(Alignment.CenterHorizontally)
                 .background(palette.bg.copy(alpha = 0.94f))
                 .statusBarsPadding(),
         ) {
-            Box(Modifier.fillMaxWidth().height(44.dp)) {
+            Box(Modifier.fillMaxWidth().height(MinTouchTarget)) {
                 val source = remember { MutableInteractionSource() }
                 Box(
                     Modifier
                         .align(Alignment.CenterStart)
-                        .size(44.dp)
+                        .size(MinTouchTarget)
                         .clickable(interactionSource = source, indication = null, onClick = onBack),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -125,6 +96,60 @@ fun EpubReaderScreen(model: EpubModel, onBack: () -> Unit) {
                 )
             }
             Box(Modifier.fillMaxWidth().height(0.5.dp).background(palette.line))
+        }
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .widthIn(max = PageContentMaxWidth)
+                .fillMaxWidth()
+                .align(Alignment.CenterHorizontally),
+        ) {
+            val pageMargins = (settings.pagePadding.toFloat() / maxWidth.value)
+                .coerceIn(0.02f, 0.12f)
+                .toDouble()
+            val book = state.book
+            when {
+                state.error != null -> EpubError(
+                    message = state.error.orEmpty(),
+                    onRetry = { book?.let(vm::openEpub) },
+                    ink = palette.ink,
+                    soft = palette.soft,
+                )
+
+                book == null || state.loading || activity == null -> Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CupertinoActivityIndicator(size = 28.dp, color = palette.soft)
+                }
+
+                else -> {
+                    AndroidView(
+                        factory = { ctx ->
+                            FragmentContainerView(ctx).apply {
+                                id = R.id.epub_container
+                                // post：等视图挂到窗口上再提交事务，否则找不到容器 id
+                                post {
+                                    installHost(
+                                        activity = activity,
+                                        bookId = book.id,
+                                        dark = palette.isDark,
+                                        initialFraction = state.initialFraction,
+                                        fontSize = settings.fontSizeSp.toDouble(),
+                                        lineHeight = settings.lineHeight.toDouble(),
+                                        pageMargins = pageMargins,
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    DisposableEffect(book.id) {
+                        onDispose { removeHost(activity) }
+                    }
+                }
+            }
         }
     }
 }
@@ -171,6 +196,9 @@ private fun installHost(
     bookId: String,
     dark: Boolean,
     initialFraction: Double?,
+    fontSize: Double,
+    lineHeight: Double,
+    pageMargins: Double,
 ) {
     val fm = activity.supportFragmentManager
     if (fm.isStateSaved || fm.findFragmentByTag(EPUB_HOST_TAG) != null) return
@@ -179,7 +207,14 @@ private fun installHost(
             setReorderingAllowed(true)
             add(
                 R.id.epub_container,
-                EpubHostFragment.newInstance(bookId, dark, initialFraction),
+                EpubHostFragment.newInstance(
+                    bookId = bookId,
+                    dark = dark,
+                    initialFraction = initialFraction,
+                    fontSize = fontSize,
+                    lineHeight = lineHeight,
+                    pageMargins = pageMargins,
+                ),
                 EPUB_HOST_TAG,
             )
         }

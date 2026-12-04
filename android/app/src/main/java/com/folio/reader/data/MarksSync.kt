@@ -65,6 +65,7 @@ class MarksSync(
         var failed = 0
 
         for (book in books.read()) {
+            if (book.isSourceBook) continue
             val remoteId = book.remoteId ?: book.id
             val local = localAll[book.id].orEmpty()
             val remote = snapshot.marks[remoteId].orEmpty()
