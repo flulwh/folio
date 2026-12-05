@@ -24,9 +24,9 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
       / dividerLine（发丝线）/ primary（强调色）
    2. 保留阅读器专属的墨色与纸色
 
-   与 4.x 的 Cupertino 皮肤相比，观感差异是刻意的：
-   - 圆角更大更「软」（卡片 16dp，胶囊 50%），不再是 iOS 的 10dp
-   - 强调色换成澎湃蓝 #3482FF，不再是 iOS 的 systemBlue
+   观感是刻意的：
+   - 圆角更「软」：卡片 16dp，胶囊一律取 50%
+   - 强调色是澎湃蓝 #3482FF，可选六款预设或跟随纸色
    - 层级靠 surface / surfaceContainer 两档灰阶拉开，不靠阴影
    - 字阶用 HyperOS 的 32 / 24 / 20 / 17 / 16 / 14 / 13 / 11
    ========================================================================== */

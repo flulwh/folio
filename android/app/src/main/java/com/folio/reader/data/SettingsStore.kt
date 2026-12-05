@@ -182,6 +182,16 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean(KEY_HIDE_REMOTE, true)
         set(value) = prefs.edit().putBoolean(KEY_HIDE_REMOTE, value).apply()
 
+    /**
+     * 书架排序：`recent`（最近阅读）/ `title`（书名）/ `added`（导入时间）/ `progress`（阅读进度）。
+     *
+     * 「继续阅读」那一栏永远按最近阅读排 —— 它是快捷入口，排序偏好不改变它。
+     * 其余分区按这里选的顺序排；没读过任何书的用户会得到「最近阅读=导入顺序」的直觉结果。
+     */
+    var shelfSort: String
+        get() = prefs.getString(KEY_SHELF_SORT, SORT_RECENT) ?: SORT_RECENT
+        set(value) = prefs.edit().putString(KEY_SHELF_SORT, value).apply()
+
     /** 上次整体同步完成的时间。 */
     var lastSyncAt: Long
         get() = prefs.getLong(KEY_LAST_SYNC, 0L)
@@ -263,6 +273,12 @@ class SettingsStore(context: Context) {
         const val COMIC_VERTICAL = "vertical"
         const val COMIC_HORIZONTAL = "horizontal"
 
+        /** 书架排序的 wire 值：与 UI 上的四档一一对应。 */
+        const val SORT_RECENT = "recent"
+        const val SORT_TITLE = "title"
+        const val SORT_ADDED = "added"
+        const val SORT_PROGRESS = "progress"
+
         /** 阅读方式：上下滚动 / 左右翻页。 */
         const val MODE_SCROLL = "scroll"
         const val MODE_PAGED = "paged"
@@ -305,6 +321,7 @@ class SettingsStore(context: Context) {
         private const val KEY_AUTO_TRANSFER = "auto_transfer_under_20mb"
         private const val KEY_WIFI_ONLY = "wifi_only"
         private const val KEY_HIDE_REMOTE = "hide_remote_when_offline"
+        private const val KEY_SHELF_SORT = "shelf_sort"
         private const val KEY_LAST_SYNC = "last_sync_at"
         private const val KEY_LAST_HEALTH = "last_health_at"
         private const val KEY_CONNECTION_STATE = "connection_state"

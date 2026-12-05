@@ -624,23 +624,26 @@ private fun AccentSheet(current: Long, onPick: (Int) -> Unit, onDismiss: () -> U
                             .padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        // 选中环用色自身 + 一圈外扩白隙（双描边），HyperOS 设置页的样式；
+                        // 未选中的圆底保留一层极淡描边压住浅色底。
                         Box(
                             Modifier
                                 .size(38.dp)
-                                .clip(CircleShape)
-                                .background(preset.color(palette.isDark))
                                 .border(
-                                    width = if (selected) 2.dp else 0.dp,
-                                    color = scheme.onSurface,
+                                    width = if (selected) 2.dp else 0.5.dp,
+                                    color = if (selected) preset.color(palette.isDark) else scheme.dividerLine,
                                     shape = CircleShape,
-                                ),
+                                )
+                                .padding(3.dp)
+                                .clip(CircleShape)
+                                .background(preset.color(palette.isDark)),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (selected) {
                                 Icon(
                                     imageVector = MiuixIcons.Useful.Confirm,
                                     contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(18.dp),
                                     tint = Color.White,
                                 )
                             }

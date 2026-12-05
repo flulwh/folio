@@ -51,10 +51,10 @@ const val ROUTE_MARKET = "market"
 const val ROUTE_NOTICE = "notice"
 
 /**
- * 根容器：iOS 式底部 Tab Bar（书架 / 同步 / 设置）+ 压栈的阅读页。
+ * 根容器：HyperOS 实心底部导航（书架 / 同步 / 设置）+ 压栈的阅读页。
  *
- * Tab 之间是平级切换（不做横向转场，和 iOS 一致）；阅读页、字体商店仍走
- * Voyager 的栈内 push/pop，返回键与转场保持原行为。
+ * Tab 之间是平级切换（不做横向转场）；阅读页、字体商店仍走 Voyager 的
+ * 栈内 push/pop，返回键与转场保持原行为。
  */
 @Composable
 fun FolioNav(session: SessionStore) {
@@ -109,8 +109,8 @@ private object RootRoute : Screen {
             )
         }
 
-        // Tab Bar 由各根页自己的 CupertinoScaffold 承载：只有放进 scaffold 的 bottomBar，
-        // 才能拿到 iOS 的毛玻璃，并且高度会被算进内容的 PaddingValues（不会重复叠系统栏）。
+        // 底部导航由各根页自己的 FolioPageScaffold 承载：只有放进 scaffold 的 bottomBar，
+        // 高度才会被算进内容的 PaddingValues，不会和系统导航栏重复叠。
         val bottomBar: @Composable () -> Unit = {
             FolioTabBar(selected = tab, onSelect = { tab = it })
         }

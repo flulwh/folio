@@ -12,6 +12,7 @@ import com.folio.reader.core.SyncState
 import com.folio.reader.core.TocChapter
 import com.folio.reader.data.CatalogFont
 import com.folio.reader.data.ConnectionState
+import com.folio.reader.data.SettingsStore
 import com.folio.reader.data.InstalledFont
 import com.folio.reader.data.SyncStateStore
 import com.folio.reader.net.Notice
@@ -89,6 +90,8 @@ data class ShelfUiState(
     val offlineIds: Set<String> = emptySet(),
     val query: String = "",
     val filter: String = FILTER_ALL,
+    /** 分区内排序：`recent` / `title` / `added` / `progress`，见 [SettingsStore.SORT_RECENT]。 */
+    val sort: String = SettingsStore.SORT_RECENT,
     val connection: ConnectionState = ConnectionState.UNKNOWN,
     /** 顶栏副标题：连着时给「版本 · 端口 · 耗时」，断了给原因。 */
     val connectionLabel: String = ConnectionState.UNKNOWN.label,
@@ -213,6 +216,22 @@ data class ShelfUiState(
      * `visibleBooks` 每次都会过滤 + 去重一遍，这里只取一次再分三份：
      * 之前三个 getter 各算一次，几百本书的书架在每次状态变化时要白扫三遍。
      */
+    /**
+     * 分区内排序。
+     *
+     * 「继续阅读」不走这里：它本身的意义就是最近阅读的快捷入口。
+     * `recent` 对没有进度的书按 [Book.addedAt] 兜底，于是「从没读过」的书也有稳定顺序，
+     * 不会在每次重组时乱跳。
+     */
+    private fun sorted(books: List<Book>): List<Book> = when (sort) {
+        SettingsStore.SORT_TITLE -> books.sortedBy { it.title.lowercase() }
+        SettingsStore.SORT_ADDED -> books.sortedByDescending { it.addedAt }
+        SettingsStore.SORT_PROGRESS -> books.sortedByDescending { progressPercentOf(it) }
+        else -> books.sortedByDescending {
+            progress[it.id]?.updatedAt?.takeIf { at -> at > 0L } ?: it.addedAt
+        }
+    }
+
     val sections: List<ShelfSection>
         get() {
             val visible = visibleBooks
@@ -224,17 +243,17 @@ data class ShelfUiState(
                 .take(3)
             if (reading.isNotEmpty()) list.add(ShelfSection("continue", "继续阅读", reading))
             // 本机书：自己导进来、正文在手机上。
-            val local = visible.filter { it.origin == Origin.LOCAL && it.hasLocalFile }
+            val local = sorted(visible.filter { it.origin == Origin.LOCAL && it.hasLocalFile })
             if (local.isNotEmpty()) {
                 list.add(ShelfSection("local", "本机书（${local.size}）", local))
             }
             // 独立书源：元数据在本机，正文按需联网，不参与桌面同步。
-            val sources = visible.filter { it.isSourceBook }
+            val sources = sorted(visible.filter { it.isSourceBook })
             if (sources.isNotEmpty()) {
                 list.add(ShelfSection("sources", "历史书源（${sources.size}）", sources))
             }
             // 桌面端书：从桌面端清单来的（含云端小说与漫画）。
-            val desktop = visible.filter { it.origin == Origin.DESKTOP }
+            val desktop = sorted(visible.filter { it.origin == Origin.DESKTOP })
             if (desktop.isNotEmpty()) {
                 list.add(ShelfSection("desktop", "桌面端书（${desktop.size}）", desktop))
             }
@@ -252,6 +271,18 @@ data class ShelfUiState(
         const val FILTER_CLOUD = "cloud"
         const val FILTER_SOURCE = "source"
         const val FILTER_READING = "reading"
+
+        /** 排序条目的展示顺序与文案。值与 [SettingsStore.SORT_*] 一一对应。 */
+        val SORTS: List<Pair<String, String>> = listOf(
+            SettingsStore.SORT_RECENT to "最近阅读",
+            SettingsStore.SORT_TITLE to "书名",
+            SettingsStore.SORT_ADDED to "导入时间",
+            SettingsStore.SORT_PROGRESS to "阅读进度",
+        )
+
+        /** 排序值的展示名；老数据里的未知值回落到「最近阅读」。 */
+        fun sortLabelOf(sort: String): String =
+            SORTS.firstOrNull { it.first == sort }?.second ?: SORTS.first().second
 
         /** 筛选条目的展示顺序与文案。 */
         val FILTERS: List<Pair<String, String>> = listOf(

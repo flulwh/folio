@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.icons.useful.Back
+import top.yukonga.miuix.kmp.icon.icons.useful.Confirm
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.G2RoundedCornerShape
 
@@ -407,14 +409,14 @@ fun FolioEmptyState(
                 Modifier
                     .size(76.dp)
                     .clip(CircleShape)
-                    .background(scheme.secondaryContainer),
+                    .background(scheme.tertiaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    modifier = Modifier.size(32.dp),
-                    tint = scheme.onSurfaceVariantSummary,
+                    modifier = Modifier.size(30.dp),
+                    tint = scheme.primary,
                 )
             }
             Spacer(Modifier.size(18.dp))
@@ -462,7 +464,13 @@ fun FolioSegmentedControl(
     )
 }
 
-/** 阅读底色选择器：五个纸色方块，选中的描蓝边。 */
+/**
+ * 阅读底色选择器：五个「迷你书页」方块。
+ *
+ * 每块内画一个用该底色正文色渲染的「文」字试样——选底色选的是正文观感，
+ * 直接把观感摆出来比色块更直观；选中时右上角挂一颗主题蓝对勾角标，
+ * 与书架多选的勾选徽标同一套语言。
+ */
 @Composable
 fun FolioPaletteSelector(selectedId: String, onSelect: (String) -> Unit) {
     val scheme = MiuixTheme.colorScheme
@@ -483,7 +491,7 @@ fun FolioPaletteSelector(selectedId: String, onSelect: (String) -> Unit) {
             ) {
                 Box(
                     Modifier
-                        .size(44.dp)
+                        .size(46.dp)
                         .clip(shape)
                         .background(palette.bg)
                         .border(
@@ -491,15 +499,32 @@ fun FolioPaletteSelector(selectedId: String, onSelect: (String) -> Unit) {
                             color = if (selected) scheme.primary else scheme.dividerLine,
                             shape = shape,
                         ),
-                    contentAlignment = Alignment.Center,
                 ) {
+                    Text(
+                        text = "文",
+                        modifier = Modifier.align(Alignment.Center),
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.ink,
+                        maxLines = 1,
+                    )
                     if (selected) {
                         Box(
                             Modifier
-                                .size(8.dp)
+                                .align(Alignment.TopEnd)
+                                .padding(3.dp)
+                                .size(15.dp)
                                 .clip(CircleShape)
                                 .background(scheme.primary),
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Useful.Confirm,
+                                contentDescription = null,
+                                modifier = Modifier.size(9.dp),
+                                tint = scheme.onPrimary,
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.size(6.dp))
