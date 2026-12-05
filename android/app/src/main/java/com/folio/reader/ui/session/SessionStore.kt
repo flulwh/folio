@@ -232,6 +232,7 @@ class SessionStore(private val app: Application) {
                 localBytes = list.filter { book -> book.hasLocalFile }.sumOf { book -> book.size },
                 lastSyncAt = syncState.lastSyncAt(),
                 hideRemoteWhenOffline = settings.hideRemoteWhenOffline,
+                sort = settings.shelfSort,
             )
         }
         _settings.update { it.copy(conflictCount = _shelf.value.conflictCount) }
@@ -1644,6 +1645,15 @@ class SessionStore(private val app: Application) {
 
     fun setQuery(query: String) {
         _shelf.update { it.copy(query = query) }
+    }
+
+    /**
+     * 换书架排序。写盘后立刻回填，下拉刷新 / 重启都保持同一个顺序。
+     */
+    fun setShelfSort(sort: String) {
+        if (sort == _shelf.value.sort) return
+        settings.shelfSort = sort
+        _shelf.update { it.copy(sort = sort) }
     }
 
     /** 把一本桌面端的书整本下到手机（之后断网也能读）。 */

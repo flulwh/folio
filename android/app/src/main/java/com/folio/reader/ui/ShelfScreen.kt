@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +82,7 @@ import java.util.Locale
 import kotlin.math.absoluteValue
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
@@ -96,8 +98,10 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.icons.basic.ArrowRight
+import top.yukonga.miuix.kmp.icon.icons.basic.ArrowUpDown
 import top.yukonga.miuix.kmp.icon.icons.useful.Cancel
 import top.yukonga.miuix.kmp.icon.icons.useful.Confirm
+import top.yukonga.miuix.kmp.icon.icons.useful.Info
 import top.yukonga.miuix.kmp.icon.icons.useful.More
 import top.yukonga.miuix.kmp.icon.icons.useful.Refresh
 import top.yukonga.miuix.kmp.icon.icons.useful.Search
@@ -165,6 +169,8 @@ fun ShelfScreen(
     var selectedIds by remember { mutableStateOf(emptySet<String>()) }
     // 批量移出的待确认列表；非空时弹确认面板。
     var pendingBatchRemove by remember { mutableStateOf<List<Book>?>(null) }
+    // 排序面板：四档，选中记进 SettingsStore，书架顺序立刻重排。
+    var sortOpen by remember { mutableStateOf(false) }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -183,6 +189,7 @@ fun ShelfScreen(
         state.progress,
         state.filter,
         state.query,
+        state.sort,
         state.hideRemoteWhenOffline,
         state.online,
     ) { state.sections }
@@ -360,6 +367,8 @@ fun ShelfScreen(
                                         searchOpen = searchOpen,
                                         onQueryChange = vm::setQuery,
                                         onSelectFilter = vm::setFilter,
+                                        sort = state.sort,
+                                        onOpenSort = { sortOpen = true },
                                         onOpenSyncStatus = onOpenSyncStatus,
                                         onConnect = onOpenSettings,
                                         onDismissOfflineBanner = vm::dismissBanner,
@@ -545,6 +554,17 @@ fun ShelfScreen(
             },
         )
     }
+
+    if (sortOpen) {
+        SortSheet(
+            selected = state.sort,
+            onSelect = { key ->
+                sortOpen = false
+                vm.setShelfSort(key)
+            },
+            onDismiss = { sortOpen = false },
+        )
+    }
 }
 
 /**
@@ -586,6 +606,8 @@ private fun ShelfHeader(
     searchOpen: Boolean,
     onQueryChange: (String) -> Unit,
     onSelectFilter: (String) -> Unit,
+    sort: String,
+    onOpenSort: () -> Unit,
     onOpenSyncStatus: () -> Unit,
     onConnect: () -> Unit,
     onDismissOfflineBanner: () -> Unit,
@@ -633,6 +655,8 @@ private fun ShelfHeader(
         FilterChips(
             selected = state.filter,
             onSelect = onSelectFilter,
+            sort = sort,
+            onOpenSort = onOpenSort,
             modifier = Modifier.padding(top = 12.dp),
         )
 
@@ -780,9 +804,19 @@ private fun OfflineBanner(onConnect: () -> Unit, onDismiss: () -> Unit) {
         contentColor = scheme.onSurface,
     ) {
         Row(
-            Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            Modifier.padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 左侧一颗「云断开」圆标：HyperOS 通知卡的标准形态，纯色圆底 + 白图标。
+            BannerIcon(color = BrandNegative) {
+                Icon(
+                    imageVector = MiuixIcons.Useful.Cancel,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = BrandPaper,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = "未连接桌面端",
@@ -841,9 +875,19 @@ private fun NoticeBanner(
         contentColor = scheme.onSurface,
     ) {
         Row(
-            Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            Modifier.padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 公告用主题蓝圆底 + 「信息」图标，和离线横幅的红圆底区分开。
+            BannerIcon(color = scheme.primary) {
+                Icon(
+                    imageVector = MiuixIcons.Useful.Info,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = BrandPaper,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -897,6 +941,25 @@ private fun NoticeBanner(
 /* ---------------- 筛选 ---------------- */
 
 /**
+ * 横幅左侧的圆形图标底：HyperOS 通知卡的标准件。
+ *
+ * 36dp 纯色圆 + 居中白色图标，把「这是一条系统级提示」的语感做出来，
+ * 不再是一排裸文字。
+ */
+@Composable
+private fun BannerIcon(color: Color, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(color),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
+
+/**
  * 筛选：横向滚动的胶囊，宽度随文字，不做「等分五格」的分段控件感。
  *
  * 等分在窄屏上每个只有 59dp，「桌面端」这种三字标签几乎贴边；
@@ -906,6 +969,8 @@ private fun NoticeBanner(
 private fun FilterChips(
     selected: String,
     onSelect: (String) -> Unit,
+    sort: String,
+    onOpenSort: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -913,6 +978,7 @@ private fun FilterChips(
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         ShelfUiState.FILTERS.forEach { (key, label) ->
             FolioFilterChip(
@@ -920,6 +986,97 @@ private fun FilterChips(
                 selected = key == selected,
                 onClick = { onSelect(key) },
             )
+        }
+        // 排序挂在筛选条末尾：与「筛选」同一层级的视图偏好，不占顶栏位置。
+        // 胶囊里带当前排序名，点开才看到四档，平时一眼知道现在按什么排。
+        SortChip(
+            label = ShelfUiState.sortLabelOf(sort),
+            onClick = onOpenSort,
+        )
+    }
+}
+
+/** 筛选条末尾的排序胶囊：标题 + 一枚下拉箭头。 */
+@Composable
+private fun SortChip(label: String, onClick: () -> Unit) {
+    val scheme = MiuixTheme.colorScheme
+    Surface(
+        modifier = Modifier.heightIn(min = ControlHeight - 6.dp),
+        shape = G2RoundedCornerShape(ControlHeight / 2),
+        color = scheme.secondaryContainer,
+    ) {
+        Row(
+            Modifier
+                .clickable(onClick = onClick)
+                .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MiuixTheme.textStyles.body2,
+                color = scheme.onSurface,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = MiuixIcons.Basic.ArrowUpDown,
+                contentDescription = null,
+                modifier = Modifier.size(12.dp),
+                tint = scheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+/**
+ * 排序选择：HyperOS 的底部面板 + 四行单选。
+ *
+ * 不用下拉菜单：四档文字都不短（「最近阅读」「导入时间」），底部面板每行一整条更好点，
+ * 也和项目里其它选择类面板（主题色、底色）保持同一种交互。
+ */
+@Composable
+private fun SortSheet(
+    selected: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val scheme = MiuixTheme.colorScheme
+    FolioSheet(onDismiss = onDismiss, contentMaxWidth = DialogContentMaxWidth) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = SheetPadding)) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "排序方式",
+                style = MiuixTheme.textStyles.title4,
+                color = scheme.onSurface,
+            )
+            Spacer(Modifier.height(10.dp))
+            ShelfUiState.SORTS.forEach { (key, label) ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 46.dp)
+                        .clip(G2RoundedCornerShape(12.dp))
+                        .clickable { onSelect(key) }
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = label,
+                        style = MiuixTheme.textStyles.body1,
+                        color = if (key == selected) scheme.primary else scheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (key == selected) {
+                        Icon(
+                            imageVector = MiuixIcons.Useful.Confirm,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = scheme.primary,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
         }
     }
 }
@@ -993,93 +1150,133 @@ private fun ContinueCard(
     selectMode: Boolean = false,
     selected: Boolean = false,
 ) {
-    val scheme = MiuixTheme.colorScheme
     val summary = state.progressSummaryOf(book)
     val percent = state.progressPercentOf(book)
-    // 整张卡片就是一颗白胶囊：按下时按 HyperOS 的「Sink」轻微下沉。
+    val palette = LocalReadingPalette.current
+    // 整张卡片是一颗主题色的深浅渐变胶囊：书架里唯一一块彩色区域，
+    // 焦点全在「继续读」这一件事上；白字压底，按下仍按 HyperOS 的「Sink」下沉。
     Card(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = GroupRadius,
         insideMargin = PaddingValues(14.dp),
         pressFeedbackType = PressFeedbackType.Sink,
         onClick = onOpen,
+        colors = CardDefaults.defaultColors(color = Color.Transparent),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box {
-                CoverArt(
-                    book = book,
-                    dimmed = false,
-                    modifier = Modifier.width(62.dp).aspectRatio(0.68f),
-                    radius = 12.dp,
-                    initialSize = 24.sp,
-                    highlighted = selected,
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(G2RoundedCornerShape(GroupRadius))
+                .background(
+                    Brush.linearGradient(
+                        0f to palette.accent,
+                        1f to lerp(palette.accent, BrandInk, 0.42f),
+                    ),
                 )
-                // 多选时这张「继续阅读」也能被选中：封面右上角挂同一颗勾选徽标。
-                if (selectMode) {
-                    SelectionBadge(
-                        selected = selected,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(3.dp),
-                        size = 18.dp,
+                .padding(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    CoverArt(
+                        book = book,
+                        dimmed = false,
+                        modifier = Modifier.width(62.dp).aspectRatio(0.68f),
+                        radius = 12.dp,
+                        initialSize = 24.sp,
+                        highlighted = selected,
                     )
+                    // 多选时这张「继续阅读」也能被选中：封面右上角挂同一颗勾选徽标。
+                    if (selectMode) {
+                        SelectionBadge(
+                            selected = selected,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(3.dp),
+                            size = 18.dp,
+                        )
+                    }
                 }
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "继续阅读",
-                    style = MiuixTheme.textStyles.footnote1,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.primary,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = book.title,
-                    style = MiuixTheme.textStyles.body1,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = buildString {
-                        val chapter = summary.chapterText
-                        if (chapter.isNotBlank()) {
-                            append(chapter)
-                        } else {
-                            append(state.sourceLabelOf(book))
-                            book.author?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
-                        }
-                    },
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = scheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ProgressRail(
-                        progress = (percent / 100.0).toFloat(),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = summary.percentText.ifBlank { "已开始" },
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = scheme.primary,
+                        text = "继续阅读",
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White.copy(alpha = 0.85f),
                         maxLines = 1,
                     )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = book.title,
+                        style = MiuixTheme.textStyles.body1,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = buildString {
+                            val chapter = summary.chapterText
+                            if (chapter.isNotBlank()) {
+                                append(chapter)
+                            } else {
+                                append(state.sourceLabelOf(book))
+                                book.author?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                            }
+                        },
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = Color.White.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        HeroProgressRail(
+                            progress = (percent / 100.0).toFloat(),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = summary.percentText.ifBlank { "已开始" },
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = Color.White,
+                            maxLines = 1,
+                        )
+                    }
                 }
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    imageVector = MiuixIcons.Basic.ArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = Color.White.copy(alpha = 0.85f),
+                )
             }
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = MiuixIcons.Basic.ArrowRight,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = scheme.onSurfaceVariantActions,
-            )
         }
+    }
+}
+
+/** 渐变卡片上的进度条：白轨透明底，白色高亮填充，不复用页面里的主题蓝款。 */
+@Composable
+private fun HeroProgressRail(progress: Float, modifier: Modifier = Modifier) {
+    val filled by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(FolioMotion.Normal, easing = FolioMotion.Easing),
+        label = "hero-rail-progress",
+    )
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.28f)),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(filled)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(Color.White)
+        )
     }
 }
 
@@ -1366,7 +1563,7 @@ private fun ProgressRail(progress: Float, modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxWidth()
-            .height(2.dp)
+            .height(3.dp)
             .clip(CircleShape)
             .background(scheme.dividerLine),
     ) {
@@ -1375,7 +1572,12 @@ private fun ProgressRail(progress: Float, modifier: Modifier = Modifier) {
                 .fillMaxWidth(filled)
                 .fillMaxHeight()
                 .clip(CircleShape)
-                .background(scheme.primary)
+                .background(
+                    // 填充从主色到主色亮端的横向渐变，比单色更「HyperOS 进度条」。
+                    Brush.horizontalGradient(
+                        listOf(scheme.primary, lerp(scheme.primary, Color.White, 0.28f)),
+                    ),
+                )
         )
     }
 }
@@ -1429,7 +1631,7 @@ private fun CoverArt(
     }
     Box(
         modifier
-            .shadow(elevation = if (dimmed) 0.dp else CoverElevation, shape = shape, clip = false)
+            .shadow(elevation = if (dimmed) 0.dp else CoverElevation, shape = shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black.copy(alpha = 0.55f))
             .clip(shape)
             .background(Brush.verticalGradient(listOf(paperTop, paperBottom)))
             .border(
@@ -1439,6 +1641,29 @@ private fun CoverArt(
             )
             .alpha(if (dimmed) 0.55f else 1f),
     ) {
+        // 顶部一道 18% 白的高光 + 底部一道渐深的暗角，压出纸面弧度；
+        // 只叠两层渐变，封面有无图片都适用，成本可以忽略。
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.18f), Color.Transparent),
+                    ),
+                ),
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.62f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.16f),
+                    ),
+                ),
+        )
         Box(
             Modifier
                 .fillMaxHeight()

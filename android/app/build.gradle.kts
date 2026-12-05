@@ -12,6 +12,10 @@ android {
         applicationId = "com.folio.reader"
         minSdk = 26
         targetSdk = 35
+        // 4.11.1：新增书架四档排序（最近阅读 / 书名 / 导入时间 / 阅读进度，落盘记忆）；
+        //         颜值打磨——继续阅读卡改主题色渐变 hero 卡、封面加高光与暗角、
+        //         进度条加粗到 3dp 渐变填充、横幅加圆形图标底、底色选择器画「文」字试样
+        //         与对勾角标、主题色圆片改双环描边、空状态图标改主题蓝淡底（versionCode 41）。
         // 4.11.0：界面整体换成 Miuix（HyperOS）——折叠大标题、白卡片分组、行内箭头/开关、
         //         胶囊分段控件、底部导航、浮动阅读 HUD；compose-cupertino 依赖下线（versionCode 40）。
         // 4.8.1：统一安卓页面、卡片、触控、阅读器 HUD 与宽屏布局（versionCode 37）。
@@ -39,8 +43,8 @@ android {
         //        设置 / 同步改底部 Tab Bar（versionCode 23）。
         // 4.0.0：界面换 Cupertino、导航换 Voyager、图片换 Coil/Telephoto、新增 EPUB（versionCode 22）。
         // 3.6.1：Release 构建必须带签名，关闭 allowBackup（versionCode 21）。
-        versionCode = 40
-        versionName = "4.11.0"
+        versionCode = 41
+        versionName = "4.11.1"
         vectorDrawables.useSupportLibrary = true
         // 只保留中英两套库字符串：AndroidX / Readium 自带六十多种语言，
         // 这个 App 的界面只有中文，多出来的 arsc 条目纯属占体积。
