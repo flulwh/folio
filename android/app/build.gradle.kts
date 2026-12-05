@@ -149,7 +149,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     // FragmentActivity 宿主（EPUB 的 Readium presenter 需要 Fragment）。
-    implementation("androidx.fragment:fragment-ktx:1.8.7")
+    implementation("androidx.fragment:fragment-ktx:1.9.1")
 
     implementation(platform("androidx.compose:compose-bom:2025.06.01"))
     implementation("androidx.compose.ui:ui")
@@ -159,13 +159,13 @@ dependencies {
 
     // 后台周期同步在 3.0 下线：只在「连接成功 / 回前台 / 手动点按」时同步，
     // 不再引 WorkManager（省一个常驻依赖，也省掉系统调度带来的不可控时机）。
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
     // Miuix：HyperOS（小米澎湃）风格 Compose 组件库，KernelSU / KSU 管理器同款。
     // 锁 0.5.2：它的 compose 依赖是 1.9.0、kotlin-stdlib 2.2.20，和本项目的
     // BOM 2025.06.01 / Kotlin 2.2.0 对得上；0.6 以后升到 Kotlin 2.2.21 + Compose 1.9.3，
     // 0.8 以后升到 Kotlin 2.3（2.2 编译器读不了它的元数据），升级要连带升工具链。
-    implementation("top.yukonga.miuix.kmp:miuix:0.5.2")
+    implementation("top.yukonga.miuix.kmp:miuix:0.8.8")
     // 图标：Miuix 自带的图标只有四十来个（书、书签、铃铛都不在里面），
     // 缺的那几个用 Material 的矢量图标补，R8 会把没用到的剔掉。
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
@@ -174,7 +174,7 @@ dependencies {
     // 4.11.0：compose-cupertino（iOS 观感）整体下线，换成 Miuix（HyperOS 观感）。
     // 这一行是给下一个人的路标：想回到 iOS 观感，得把整套页面再改一遍，不是换个依赖的事。
     // Coil 3：图片加载（内存缓存、采样、请求去重）。3.6.3 要求 compileSdk 37，故锁 3.3.0。
-    implementation("io.coil-kt.coil3:coil-compose:3.3.0")
+    implementation("io.coil-kt.coil3:coil-compose:3.6.3")
     // Telephoto：漫画缩放与大图分块（替代自研 ZoomableImage）。
     implementation("me.saket.telephoto:zoomable-image-coil3:0.19.0")
     // Voyager：导航 + 页面级 ScreenModel（替代 1757 行 AppViewModel 与手写 NavHost）。
@@ -185,14 +185,14 @@ dependencies {
     implementation("org.jsoup:jsoup:1.24.1")
 
     // Readium：EPUB 解析、排版、分页、目录（只用于真 EPUB，本机专用）。
-    implementation("org.readium.kotlin-toolkit:readium-shared:3.1.2")
-    implementation("org.readium.kotlin-toolkit:readium-streamer:3.1.2")
-    implementation("org.readium.kotlin-toolkit:readium-navigator:3.1.2")
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+    implementation("org.readium.kotlin-toolkit:readium-shared:3.4.0")
+    implementation("org.readium.kotlin-toolkit:readium-streamer:3.4.0")
+    implementation("org.readium.kotlin-toolkit:readium-navigator:3.4.0")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
