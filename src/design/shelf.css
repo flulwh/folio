@@ -775,3 +775,111 @@ html[data-theme] .continue-card {
   }
 }
 }
+
+/* ------------------------------ 书架多选 --------------------------------- */
+
+/* 顶栏多选态：原来放藏书统计的地方换成计数 + 取消/全选(反选)/完成。 */
+.select-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.select-count {
+  font-family: var(--font-display);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.select-action {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--fs-small);
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.select-action:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+/* 选中的卡：一圈主题色描边（同安卓端 HyperOS 选中态语言）。 */
+.book-card.is-selected .book-cover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft), 0 2px 6px -3px color-mix(in srgb, var(--scrim) 60%, transparent);
+}
+
+/* 勾选徽标：压在封面右上角，实心主题色圆 + 白勾。 */
+.cover-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: 0 2px 6px -2px var(--scrim);
+  pointer-events: none;
+}
+
+/* 多选时的胶囊 dock：两颗动作按钮。 */
+.select-inner {
+  gap: var(--sp-2);
+}
+
+.select-go {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 36px;
+  padding: 0 var(--sp-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  font-family: var(--font-sans);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--accent-ink, var(--accent));
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.select-go:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.select-go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.select-go.danger {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+.select-go.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 20%, transparent);
+}
+
+@media (max-width: 980px) {
+  .select-inner .select-go span {
+    display: none;
+  }
+
+  .select-inner .select-go {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+}

@@ -75,9 +75,14 @@ const SKIP_DIRS = new Set([
 ]);
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
-    if (SKIP_DIRS.has(name)) continue;
+    if (SKIP_DIRS.has(name) || (name.startsWith('.') && name !== '.')) continue;
     const full = path.join(dir, name);
-    const stat = statSync(full);
+    let stat;
+    try {
+      stat = statSync(full);
+    } catch {
+      continue; // 截图/浏览器 profile 等临时目录可能在遍历期间被删改
+    }
     if (stat.isDirectory()) walk(full, out);
     else out.push(full);
   }
@@ -100,8 +105,9 @@ if (versionLiterals.length) {
 }
 
 /* 3. 源码语法（esbuild 变换一次：JS / CJS / MJS 与 JSX 都覆盖） */
-// 之前用 `node --check`，它只认纯 JS，.jsx 只能整类跳过；这里借 Vite 自带的
-// esbuild 做一次不落盘的 transform，能编译即算语法通过（不做类型检查）。
+// 之前用 `node --check`，它只认纯 JS，.jsx 只能整类跳过；这里用 esbuild
+// 做一次不落盘的 transform，能编译即算语法通过（不做类型检查）。
+// Vite 8 底层换成 Rolldown 后不再自带 esbuild，这里改成显式 devDependency。
 const syntaxFiles = allFiles.filter((file) => /\.(js|jsx|mjs|cjs)$/.test(file));
 const syntaxErrors = [];
 for (const file of syntaxFiles) {

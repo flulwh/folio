@@ -9,6 +9,7 @@ import {
   Bell,
   BookOpen,
   Bookmark,
+  Check,
   ChevronRight,
   Cloud,
   Command,
@@ -50,6 +51,10 @@ export function IconSearch({ size = 18, ...rest }) {
 
 export function IconBookmark({ size = 18, ...rest }) {
   return <Bookmark size={size} {...base} {...rest} />;
+}
+
+export function IconCheck({ size = 18, ...rest }) {
+  return <Check size={size} {...base} {...rest} />;
 }
 
 export function IconHighlight({ size = 18, ...rest }) {

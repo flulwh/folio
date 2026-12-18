@@ -68,25 +68,27 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    // Electron 30 = Chromium 124。写死 target 可以让 esbuild 少做一层降级转译，
-    // 产物更小、解析更快（默认 'modules' 还会留一部分兼容代码）。
-    target: 'chrome124',
+    // Electron 45 = Chromium 140。写死 target 可以让构建器少做一层降级转译，
+    // 产物更小、解析更快（默认还会留一部分兼容代码）。
+    target: 'chrome140',
     // 拆包后单块变小，把告警阈值调高以免刷屏
     chunkSizeWarningLimit: 600,
     sourcemap: false,
     cssCodeSplit: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined;
-          // 注意匹配顺序：react-dom 的路径里也含 'react'，先判更具体的
-          if (/node_modules[\\/](react-dom|react|scheduler)[\\/]/.test(id)) return 'react';
-          if (/node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/.test(id)) return 'motion';
-          // PDF / EPUB 引擎只在打开对应格式时才 import。分开成块：
-          // 读 EPUB 不会顺带下载 pdf.js，单块也小于 1MB，避免 esbuild 大文件转译。
-          if (/node_modules[\\/]pdfjs-dist[\\/]/.test(id)) return 'pdf-reader';
-          if (/node_modules[\\/]foliate-js[\\/]/.test(id)) return 'epub-reader';
-          return 'vendor';
+        // Vite 8 底层换成 Rolldown：手动分包从 manualChunks 迁到 codeSplitting.groups。
+        // 语义与旧 manualChunks 一致：顺序即优先级，先判更具体的（react-dom 路径里也含 react）。
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react-dom|react|scheduler)[\\/]/ },
+            { name: 'motion', test: /node_modules[\\/](framer-motion|motion-dom|motion-utils|motion)[\\/]/ },
+            // PDF / EPUB 引擎只在打开对应格式时才 import。分开成块：
+            // 读 EPUB 不会顺带下载 pdf.js，单块也小于 1MB。
+            { name: 'pdf-reader', test: /node_modules[\\/]pdfjs-dist[\\/]/ },
+            { name: 'epub-reader', test: /node_modules[\\/]foliate-js[\\/]/ },
+            { name: 'vendor', test: /node_modules[\\/]/ },
+          ],
         },
         entryFileNames: 'assets/[name]-[hash].js',
         chunkFileNames: 'assets/[name]-[hash].js',
@@ -100,6 +102,10 @@ export default defineConfig({
     },
   },
   server: {
+    // 截图/分析工具会在 .shots 等目录写文件，vite 的 fs watcher 不该盯着它们
+    watch: {
+      ignored: ['**/.shots/**', '**/.e2e-data/**', '**/.folio-test-data/**', '**/.logtest/**', '**/edge-prof*/**'],
+    },
     // 必须显式绑 IPv4。Vite 的默认 host 是 'localhost'，在 Node 18+ 的 Windows 上
     // 会优先解析成 ::1（IPv6），只监听 IPv6 回环；而主进程 electron/main.js 加载的是
     // http://127.0.0.1:5173，dev:electron 的 wait-on 等的也是 127.0.0.1。

@@ -49,8 +49,10 @@ export default defineConfig({
     build: {
       ...rendererConfig.build,
       outDir: path.join(rootDir, 'out/renderer'),
-      rollupOptions: {
-        ...rendererConfig.build.rollupOptions,
+      // electron-vite 6 只认 build.rolldownOptions（Vite 8 / Rolldown 的键名），
+      // 旧的 rollupOptions 不再被复制，input 必须写在这里。
+      rolldownOptions: {
+        ...rendererConfig.build.rolldownOptions,
         input: path.join(rootDir, 'index.html'),
       },
     },

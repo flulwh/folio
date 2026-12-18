@@ -4,6 +4,12 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。桌面端版本号唯一来源是 `package.json`；
 Android 客户端自带版本号，见 `android/app/build.gradle.kts`。
 
+## [2.19.0] — 2026-12-19
+
+**功能：书架多选批量管理（对齐安卓端 4.11）。** 书籍卡片右键菜单新增「多选」入口，进入后点卡片即选中或取消，支持全选 / 反选，底部 dock 变为「发送到手机」与「移出书架」两个批量操作；批量发送逐本入队后汇总一条结果通知，批量移出前有确认弹窗，且移出后可一键「撤销全部」恢复书目与进度。多选期间按 Esc 只退出多选，不影响其他快捷键。
+
+**升级：工具链整体现代化。** React 18 → 19、motion 12 → 15、lucide-react 1.77 → 1.94、Vite 8、ESLint 10（flat config）与 react-hooks 7 全量过门禁；构建目标随 Electron 45 的 Chromium 156 提升到 chrome140，分包策略（react / motion / pdf-reader / epub-reader / vendor）不变。
+
 ## [Android 4.11.1] — 2026-12-06
 
 **功能：书架排序。** 筛选条末尾新增排序入口，可选最近阅读 / 书名 / 导入时间 / 阅读进度四种，选择写进设置，重开 App 顺序不变；「继续阅读」快捷入口仍恒按最近阅读排。

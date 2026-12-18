@@ -15,8 +15,10 @@ import { ContextMenuArea } from '../ui/Menu.jsx';
 import {
   IconBell,
   IconBook,
+  IconCheck,
   IconCloud,
   IconDatabase,
+  IconShare,
   IconGrid,
   IconPlus,
   IconSearch,
@@ -57,7 +59,22 @@ function coverStyle(book) {
   };
 }
 
-function BookCard({ book, percent, onOpen, onDelete, onCache, onSend, canSend, index, coverTick, variants }) {
+function BookCard({
+  book,
+  percent,
+  onOpen,
+  onDelete,
+  onCache,
+  onSend,
+  canSend,
+  index,
+  coverTick,
+  variants,
+  selecting,
+  selected,
+  onToggle,
+  onEnterSelection,
+}) {
   const percentValue = Math.min(100, Math.max(0, percent || 0));
   const finished = percentValue >= 99.5;
   const coverTickValue = coverTick; // 批量封面就绪后重新求一次地址
@@ -90,6 +107,11 @@ function BookCard({ book, percent, onOpen, onDelete, onCache, onSend, canSend, i
       <span className="cover-frame" />
       <span className="cover-title">{book.name}</span>
       <span className="cover-shine" />
+      {selecting && selected && (
+        <span className="cover-check" role="img" aria-label="已选中">
+          <IconCheck size={13} />
+        </span>
+      )}
       {book.kind === 'cloud' && (
         <span className="cover-cloud" title={`来自书源：${cleanSourceName(book.sourceName)}`}>
           <IconCloud size={12} />
@@ -105,17 +127,20 @@ function BookCard({ book, percent, onOpen, onDelete, onCache, onSend, canSend, i
   );
 
   const menuItems = [];
+  // 多选入口：从单卡菜单进，默认选中当前这本（同安卓端）。
+  menuItems.push({ key: 'select', label: '多选', onSelect: () => onEnterSelection(book) });
   if (canSend) menuItems.push({ key: 'send', label: '发送到手机', onSelect: () => onSend(book) });
   menuItems.push({ key: 'remove', label: '从书架移除', onSelect: () => onDelete(book) });
 
   return (
     <ContextMenuArea items={menuItems} ariaLabel="书籍操作">
       <motion.div
-        className="book-card"
+        className={`book-card${selecting && selected ? ' is-selected' : ''}`}
         variants={variants}
         layout
         custom={index}
-        onClick={() => onOpen(book)}
+        onClick={() => (selecting ? onToggle(book.id) : onOpen(book))}
+        data-selectable={selecting ? 'true' : undefined}
       >
         {cover}
         <div className="book-meta">
@@ -136,7 +161,7 @@ function BookCard({ book, percent, onOpen, onDelete, onCache, onSend, canSend, i
             </div>
           </div>
           <div className="book-actions">
-            {book.kind === 'cloud' && (
+            {!selecting && book.kind === 'cloud' && (
               <button
                 className="icon-btn ghost book-delete"
                 title="缓存管理（已下载的章节）"
@@ -148,7 +173,8 @@ function BookCard({ book, percent, onOpen, onDelete, onCache, onSend, canSend, i
                 <IconDatabase size={16} />
               </button>
             )}
-            <button
+            {!selecting && (
+              <button
               className="icon-btn ghost danger book-delete"
               title="从书架移除"
               onClick={(e) => {
@@ -158,6 +184,7 @@ function BookCard({ book, percent, onOpen, onDelete, onCache, onSend, canSend, i
             >
               <IconTrash size={16} />
             </button>
+            )}
           </div>
         </div>
         <div className="book-progress">
@@ -209,6 +236,9 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
     }
   }, [sort]);
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [pendingBatchRemove, setPendingBatchRemove] = useState(null);
   const [cacheBook, setCacheBook] = useState(null);
   const [cacheStats, setCacheStats] = useState(null);
   const [dragging, setDragging] = useState(false);
@@ -257,6 +287,21 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
     []
   );
 
+  /** 发送前挑一台最靠谱的手机：先刷新列表，再选在线的、最近见过的。 */
+  const pickTargetDevice = useCallback(async () => {
+    const refreshed = await deviceActions.refresh();
+    const list = refreshed?.ok && Array.isArray(refreshed.devices) ? refreshed.devices : devices;
+    return (
+      [...(Array.isArray(list) ? list : [])]
+        .filter((item) => item && !item.lost)
+        .sort(
+          (a, b) =>
+            Number(Boolean(b.online)) - Number(Boolean(a.online)) ||
+            Number(b.lastSeenAt || 0) - Number(a.lastSeenAt || 0)
+        )[0] || null
+    );
+  }, [deviceActions, devices]);
+
   const sendToDevice = useCallback(
     async (book) => {
       if (!canSendToDevice(book)) {
@@ -264,11 +309,7 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
         return;
       }
       // 设备列表可能刚变化（手机刚连上/断开），发送前先拉一次最新值。
-      const refreshed = await deviceActions.refresh();
-      const list = refreshed?.ok && Array.isArray(refreshed.devices) ? refreshed.devices : devices;
-      const target = [...(Array.isArray(list) ? list : [])]
-        .filter((item) => item && !item.lost)
-        .sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)) || Number(b.lastSeenAt || 0) - Number(a.lastSeenAt || 0))[0];
+      const target = await pickTargetDevice();
       if (!target) {
         notify('还没有手机连接过，用手机 App 连一次就会出现', 'info');
         return;
@@ -300,8 +341,9 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
             : '已加入待执行队列，手机连接后自动执行（7 天内有效）'
       );
     },
-    [canSendToDevice, deviceActions, devices, notify]
+    [canSendToDevice, notify, pickTargetDevice]
   );
+
 
   const lastReading = useMemo(() => {
     let best = null;
@@ -323,6 +365,79 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
     if (sort === 'added') return [...list].sort((a, b) => b.addedAt - a.addedAt);
     return [...list].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
   }, [books, query, sort, progress]);
+
+  /* ---------------- 多选（页面内局部状态，同安卓端约定不写盘） ---------------- */
+
+  const toggleSelect = useCallback((id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+  /** 从某本书进多选：默认选中当前这本（同安卓端）。 */
+  const enterSelection = useCallback((book) => {
+    setSelecting(true);
+    setSelectedIds(book ? new Set([book.id]) : new Set());
+  }, []);
+  const exitSelection = useCallback(() => {
+    setSelecting(false);
+    setSelectedIds(new Set());
+  }, []);
+  const allSelected = visibleBooks.length > 0 && visibleBooks.every((b) => selectedIds.has(b.id));
+  const toggleAll = useCallback(() => {
+    setSelectedIds(allSelected ? new Set() : new Set(visibleBooks.map((b) => b.id)));
+  }, [allSelected, visibleBooks]);
+  const selectedCount = useMemo(
+    () => visibleBooks.reduce((n, b) => n + (selectedIds.has(b.id) ? 1 : 0), 0),
+    [visibleBooks, selectedIds]
+  );
+  const confirmBatchRemove = useCallback(() => {
+    const targets = visibleBooks.filter((b) => selectedIds.has(b.id));
+    if (!targets.length) {
+      notify('先选几本再操作', 'info');
+      return;
+    }
+    setPendingBatchRemove(targets);
+  }, [notify, selectedIds, visibleBooks]);
+  /** 多选批量发送：同一台手机按顺序入队，汇总一条结果。 */
+  const sendSelected = useCallback(async () => {
+    const targets = visibleBooks.filter((b) => selectedIds.has(b.id) && canSendToDevice(b));
+    if (!targets.length) {
+      notify('所选的书还没有可发送的本地正文，云端书只能在线读', 'error');
+      return;
+    }
+    const target = await pickTargetDevice();
+    if (!target) {
+      notify('还没有手机连接过，用手机 App 连一次就会出现', 'info');
+      return;
+    }
+    let sent = 0;
+    let duplicate = 0;
+    let failed = 0;
+    for (const book of targets) {
+      const result = await deviceActions.enqueue({
+        deviceId: target.id,
+        type: 'push-book',
+        payload: {
+          hash: String(book.contentHash).toLowerCase(),
+          title: book.name,
+          size: Number(book.size) || 0,
+        },
+      });
+      if (!result?.ok) failed += 1;
+      else {
+        sent += 1;
+        if (result.duplicate) duplicate += 1;
+      }
+    }
+    exitSelection();
+    const parts = ['已发送 ' + sent + ' 本到「' + target.name + '」'];
+    if (duplicate) parts.push(duplicate + ' 本已在队列里');
+    if (failed) parts.push(failed + ' 本失败');
+    notify(parts.join('，'), failed ? 'error' : 'info', { duration: 4200 });
+  }, [canSendToDevice, deviceActions, exitSelection, notify, pickTargetDevice, selectedIds, visibleBooks]);
 
   const importBooks = useCallback(
     async (files) => {
@@ -392,6 +507,12 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
         if (e.key === 'Escape') searchRef.current?.blur();
         return;
       }
+      // 多选时 Esc 只退出多选，不落到搜索聚焦（同安卓端返回键只退多选）。
+      if (selecting && e.key === 'Escape') {
+        e.preventDefault();
+        exitSelection();
+        return;
+      }
       if (e.key === '/' && document.activeElement !== searchRef.current) {
         e.preventDefault();
         searchRef.current?.focus();
@@ -399,7 +520,7 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleImport]);
+  }, [exitSelection, handleImport, selecting]);
 
   // Drag & drop import
   useEffect(() => {
@@ -459,11 +580,26 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
           </div>
         </LiquidGlass>
 
-        <div className="shelf-topbar-meta">
-          <span>{books.length} 本藏书</span>
-          <span className="dot">·</span>
-          <span>平均进度 {formatPercent(averagePercent)}</span>
-        </div>
+        {selecting ? (
+          <div className="select-bar">
+            <span className="select-count">已选 {selectedCount} 本</span>
+            <button type="button" className="select-action" onClick={exitSelection}>
+              取消
+            </button>
+            <button type="button" className="select-action" onClick={toggleAll}>
+              {allSelected ? '反选' : '全选'}
+            </button>
+            <button type="button" className="select-action" onClick={exitSelection}>
+              完成
+            </button>
+          </div>
+        ) : (
+          <div className="shelf-topbar-meta">
+            <span>{books.length} 本藏书</span>
+            <span className="dot">·</span>
+            <span>平均进度 {formatPercent(averagePercent)}</span>
+          </div>
+        )}
       </motion.header>
 
       <div className="shelf-body">
@@ -592,6 +728,10 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
                   variants={kit.rise}
                   percent={percentOf(book)}
                   onOpen={onOpenBook}
+                  selecting={selecting}
+                  selected={selectedIds.has(book.id)}
+                  onToggle={toggleSelect}
+                  onEnterSelection={enterSelection}
                   onDelete={setPendingDelete}
                   onSend={sendToDevice}
                   canSend={canSendToDevice(book)}
@@ -613,7 +753,32 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
         transition={{ ...kit.spring.panel, delay: 0.15 }}
       >
         <LiquidGlass className="dock-glass" radius={999}>
-          <div className="dock-inner">
+          {selecting ? (
+            <div className="dock-inner select-inner">
+              <button
+                type="button"
+                className="select-go"
+                disabled={!selectedCount}
+                onClick={sendSelected}
+                title="把所选的本地书发送到手机"
+              >
+                <IconShare size={16} />
+                <span>发送到手机</span>
+              </button>
+              <span className="dock-sep" aria-hidden="true" />
+              <button
+                type="button"
+                className="select-go danger"
+                disabled={!selectedCount}
+                onClick={confirmBatchRemove}
+                title="把所选的书移出书架（可撤销）"
+              >
+                <IconTrash size={16} />
+                <span>移出书架</span>
+              </button>
+            </div>
+          ) : (
+            <div className="dock-inner">
             <label className="search" title="搜索书名（/）">
               <IconSearch size={16} />
               <input
@@ -696,10 +861,11 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
               title="打开设置"
               aria-label="设置"
             >
-              <IconSettings size={16} />
-            </button>
-          </div>
-        </LiquidGlass>
+             <IconSettings size={16} />
+           </button>
+         </div>
+          )}
+       </LiquidGlass>
       </motion.div>
 
       <AnimatePresence>
@@ -796,6 +962,65 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
                 >
                   <IconTrash size={16} />
                   清理缓存
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {pendingBatchRemove && (
+          <motion.div
+            className="modal-backdrop"
+            variants={kit.backdrop}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            onClick={() => setPendingBatchRemove(null)}
+          >
+            <motion.div
+              className="modal"
+              variants={kit.modal}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3>移出 {pendingBatchRemove.length} 本？</h3>
+              <p>
+                所选的书会从书架移除，阅读进度一起清掉；云端章节缓存保留在本地。
+                移除后 10 秒内每本书的提示条都可以单独撤销。
+              </p>
+              <div className="modal-actions">
+                <button className="btn ghost" onClick={() => setPendingBatchRemove(null)}>
+                  取消
+                </button>
+                <button
+                  className="btn danger"
+                  onClick={() => {
+                    const targets = pendingBatchRemove;
+                    setPendingBatchRemove(null);
+                    exitSelection();
+                    notify('已移除 ' + targets.length + ' 本', 'info', {
+                      duration: 6000,
+                      action: {
+                        label: '撤销全部',
+                        onClick: () => {
+                          targets.forEach((t) => {
+                            restoreBook(t, progress[t.id] || null);
+                          });
+                          notify('已把 ' + targets.length + ' 本放回书架');
+                        },
+                      },
+                    });
+                    targets.forEach((t) => {
+                      removeBook(t.id);
+                    });
+                  }}
+                >
+                  <IconTrash size={16} />
+                  移出
                 </button>
               </div>
             </motion.div>

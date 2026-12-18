@@ -29,6 +29,13 @@ export default [
       'blog/**',
       // 官网的第三方运行时（Three.js 压缩产物）不参与 lint。
       'site/vendor/**',
+      // 个人主页是独立发布的静态站（自带 three.js 压缩产物），不归桌面端 lint 管。
+      'portfolio/**',
+      // 截图/CDP 工作目录里会落浏览器 profile 与网页快照，不是源码。
+      '.shots/**',
+      '.e2e-data/**',
+      '.folio-test-data/**',
+      '.logtest/**',
     ],
   },
   {
