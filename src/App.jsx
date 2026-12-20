@@ -208,6 +208,9 @@ export default function App() {
     Promise.resolve(window.readerAPI?.windowToggleMaximize?.()).catch(() => {});
   }, [drawTrafficLights]);
 
+  /** 打开一本书（引用稳定：书卡 memo 化依赖它不随渲染变化）。 */
+  const openBook = useCallback((book) => setActiveBookId(book.id), []);
+
   useEffect(() => {
     applyTheme(activeTheme);
   }, [activeTheme]);
@@ -338,7 +341,7 @@ export default function App() {
             exit="exit"
           >
             <Bookshelf
-              onOpenBook={(book) => setActiveBookId(book.id)}
+              onOpenBook={openBook}
               onOpenMarket={() => setView('market')}
               onOpenSettings={() => setView('settings')}
               onOpenNotices={() => setView('notices')}

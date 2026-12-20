@@ -11,7 +11,7 @@
  *  - 单页解压后上限 32MiB，超过的图跳过。
  */
 
-import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
@@ -53,25 +53,25 @@ function isImageEntry(name) {
 }
 
 /** 需要读满 length 字节，短读说明文件被截断。 */
-function readAt(fd, position, length) {
+async function readAt(fd, position, length) {
   const buffer = Buffer.alloc(length);
   let read = 0;
   while (read < length) {
-    const count = fs.readSync(fd, buffer, read, length - read, position + read);
-    if (count <= 0) throw new Error('CBZ/ZIP 读取不完整');
-    read += count;
+    const { bytesRead } = await fd.read(buffer, read, length - read, position + read);
+    if (bytesRead <= 0) throw new Error('CBZ/ZIP 读取不完整');
+    read += bytesRead;
   }
   return buffer;
 }
 
 /** ZIP64 目录：EOCD 的计数值溢出时，真实数值在 EOCD64 记录里（前面还有一个 locator）。 */
-function readZip64Directory(fd, eocdAbs) {
+async function readZip64Directory(fd, eocdAbs) {
   if (eocdAbs < 20) throw new Error('CBZ/ZIP 目录损坏');
-  const locator = readAt(fd, eocdAbs - 20, 20);
+  const locator = await readAt(fd, eocdAbs - 20, 20);
   if (locator.readUInt32LE(0) !== ZIP64_LOCATOR_SIG) throw new Error('暂不支持 ZIP64 压缩包');
   const recordOffset = Number(locator.readBigUInt64LE(8));
   if (!Number.isSafeInteger(recordOffset) || recordOffset < 0) throw new Error('CBZ/ZIP 目录损坏');
-  const record = readAt(fd, recordOffset, 56);
+  const record = await readAt(fd, recordOffset, 56);
   if (record.readUInt32LE(0) !== ZIP64_EOCD_SIG) throw new Error('CBZ/ZIP 目录损坏');
   const count = Number(record.readBigUInt64LE(32));
   const centralSize = Number(record.readBigUInt64LE(40));
@@ -158,14 +158,14 @@ export function forgetComic(filePath) {
 }
 
 /** 扫 EOCD（末尾最多 64KB），再读中央目录，返回按自然顺序排好的图片条目。 */
-function parseEntries(filePath) {
-  const stat = fs.statSync(filePath);
+async function parseEntries(filePath) {
+  const stat = await fsp.stat(filePath);
   const size = stat.size;
   if (size < 22) throw new Error('不是有效的 CBZ/ZIP 压缩包');
-  const fd = fs.openSync(filePath, 'r');
+  const fd = await fsp.open(filePath, 'r');
   try {
     const tailLength = Math.min(size, 65557);
-    const tail = readAt(fd, size - tailLength, tailLength);
+    const tail = await readAt(fd, size - tailLength, tailLength);
     let eocd = -1;
     for (let i = tail.length - 22; i >= 0; i -= 1) {
       if (tail.readUInt32LE(i) === EOCD_SIG) {
@@ -179,11 +179,11 @@ function parseEntries(filePath) {
     let centralSize = tail.readUInt32LE(eocd + 12);
     let centralOffset = tail.readUInt32LE(eocd + 16);
     if (count === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff) {
-      ({ count, centralSize, centralOffset } = readZip64Directory(fd, size - tailLength + eocd));
+      ({ count, centralSize, centralOffset } = await readZip64Directory(fd, size - tailLength + eocd));
     }
     if (centralOffset + centralSize > size) throw new Error('CBZ/ZIP 目录损坏');
 
-    const central = readAt(fd, centralOffset, centralSize);
+    const central = await readAt(fd, centralOffset, centralSize);
     const entries = [];
     let cursor = 0;
     for (let i = 0; i < count; i += 1) {
@@ -220,16 +220,16 @@ function parseEntries(filePath) {
     entries.sort((a, b) => comparePageName(a.name, b.name));
     return entries;
   } finally {
-    fs.closeSync(fd);
+    await fd.close();
   }
 }
 
-function entriesOf(filePath) {
-  const stat = fs.statSync(filePath);
+async function entriesOf(filePath) {
+  const stat = await fsp.stat(filePath);
   const key = `${stat.size}:${stat.mtimeMs}`;
   const hit = cache.get(filePath);
   if (hit?.key === key) return hit.entries;
-  const entries = parseEntries(filePath);
+  const entries = await parseEntries(filePath);
   cache.delete(filePath);
   cache.set(filePath, { key, entries });
   if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value);
@@ -239,36 +239,41 @@ function entriesOf(filePath) {
 /**
  * 这本漫画一共有多少页。
  * @param {string} filePath
- * @returns {number}
+ * @returns {Promise<number>}
  */
-export function pageCount(filePath) {
-  return entriesOf(filePath).length;
+export async function pageCount(filePath) {
+  return (await entriesOf(filePath)).length;
 }
 
 /**
  * 读第 index 页。
  * @param {string} filePath
  * @param {number} index 0 基
- * @returns {{buffer: Buffer, type: string, name: string}|null}
+ * @returns {Promise<{buffer: Buffer, type: string, name: string}|null>}
  */
-export function readPage(filePath, index) {
-  const entries = entriesOf(filePath);
+export async function readPage(filePath, index) {
+  const entries = await entriesOf(filePath);
   const entry = entries[index];
   if (!entry) return null;
 
-  const fd = fs.openSync(filePath, 'r');
+  const fd = await fsp.open(filePath, 'r');
   try {
-    const header = readAt(fd, entry.localOffset, 30);
+    const header = await readAt(fd, entry.localOffset, 30);
     if (header.readUInt32LE(0) !== LOCAL_SIG) throw new Error('CBZ/ZIP 条目损坏');
     const nameLength = header.readUInt16LE(26);
     const extraLength = header.readUInt16LE(28);
     const dataOffset = entry.localOffset + 30 + nameLength + extraLength;
-    const compressed = readAt(fd, dataOffset, entry.compressedSize);
+    const compressed = await readAt(fd, dataOffset, entry.compressedSize);
     const buffer = entry.method === 0
       ? compressed
-      : zlib.inflateRawSync(compressed, { maxOutputLength: MAX_PAGE_BYTES });
+      : await new Promise((resolve, reject) => {
+          zlib.inflateRaw(compressed, { maxOutputLength: MAX_PAGE_BYTES }, (err, out) => {
+            if (err) reject(err);
+            else resolve(out);
+          });
+        });
     return { buffer, type: mimeOf(entry.name), name: entry.name };
   } finally {
-    fs.closeSync(fd);
+    await fd.close();
   }
 }

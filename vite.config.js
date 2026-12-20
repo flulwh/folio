@@ -99,6 +99,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(rootDir, 'src'),
+      // foliate-js（git 依赖 readest/foliate-js）内部用别名引 PDF.js；
+      // Folio 的 PDF 走自研管线，用 stub 满足静态解析即可（见 src/vendor/pdfjs-stub.js）。
+      '@pdfjs/pdf.min.mjs': path.resolve(rootDir, 'src/vendor/pdfjs-stub.js'),
     },
   },
   server: {

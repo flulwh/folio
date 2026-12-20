@@ -349,29 +349,26 @@
   max-width: none;
   margin: var(--sp-3) 0 0;
   padding: var(--sp-5);
-  border: 1px solid var(--glass-stroke);
-  border-radius: var(--r-2xl);
-  background: var(--glass-surface);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  box-shadow: var(--glass-shadow);
   overflow: hidden;
   transition: transform var(--dur-base) var(--ease-out),
     box-shadow var(--dur-base) var(--ease-out);
+  /* 毛玻璃材质由 glass.css 的 .glass-card 统一接管，这里只留布局 */
 }
 
 .continue-card:hover {
   transform: translateY(-1px);
-  box-shadow: var(--glass-shadow-lift);
+  /* 压掉 index.css 的旧 hover 投影，悬停仍保持毛玻璃卡片材质 */
+  box-shadow: var(--glass-card-shadow);
 }
 
-/* 夜间主题给主视觉铺了一层渐变底：这里统一压回玻璃，不让实色盖掉折射 */
+/* 夜间主题给主视觉铺了一层渐变底：这里统一压回毛玻璃卡片，不让实色盖掉折射。
+   本选择器特异性高于 glass.css 的 .glass-card，所以取值必须跟随 --glass-card-* 令牌。 */
 html[data-theme] .continue-card {
-  background: var(--glass-surface);
+  background: var(--glass-card-bg);
   border-width: 1px;
   border-style: solid;
-  border-color: var(--glass-stroke);
-  box-shadow: var(--glass-shadow);
+  border-color: var(--glass-card-border);
+  box-shadow: var(--glass-card-shadow);
 }
 
 .continue-card::before,
@@ -562,6 +559,8 @@ html[data-theme] .continue-card {
 
 .book-card {
   gap: 0;
+  padding: var(--sp-3);
+  /* 材质来自 glass.css 的 .glass-card；内边距给封面与文字留出呼吸感 */
 }
 
 .book-cover {
@@ -809,7 +808,13 @@ html[data-theme] .continue-card {
   background: var(--bg-hover);
 }
 
-/* 选中的卡：一圈主题色描边（同安卓端 HyperOS 选中态语言）。 */
+/* 选中的卡：一圈主题色描边（同安卓端 HyperOS 选中态语言）。
+   玻璃底上封面描边不够醒目，卡本身也描一圈主题色并保留毛玻璃阴影。 */
+.book-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft), var(--glass-card-shadow);
+}
+
 .book-card.is-selected .book-cover {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft), 0 2px 6px -3px color-mix(in srgb, var(--scrim) 60%, transparent);

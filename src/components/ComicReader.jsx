@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react';
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
 import { dataApi, useAppActions, useProgress, useSettings } from '../store/AppStore.jsx';
+import useComicWindow from '../hooks/useComicWindow.js';
 import {
   IconArrowLeft,
   IconChevron,
@@ -47,11 +48,15 @@ export default function ComicReader({ book, onClose }) {
   const [showTop, setShowTop] = useState(false);
   // 预取失败 / 图片解码失败的页（key 是页序号字符串），用来结束「加载中」并给重试入口
   const [failed, setFailed] = useState({});
+  // 已加载过的页宽高比：离屏收回 src 后用 aspect-ratio 撑住原高度，避免滚动跳动
+  const [pageSizes, setPageSizes] = useState({});
   // 「重试」按钮改这个值触发重新加载：setIndex(v => v) 同值会被 React 直接忽略
   const [reloadKey, setReloadKey] = useState(0);
 
   const fit = settings.comicFit === 'original' ? 'original' : 'width';
   const scrollRef = useRef(null);
+  // IO 窗口：只给视口 ±2 页挂图片 src，离屏页收回（解码位图与 folio-comic:// 流随之释放）
+  const activePages = useComicWindow({ containerRef: scrollRef, total: images.length });
   const aliveRef = useRef(true);
   const zoomApiRef = useRef(null);
   const zoomScaleRef = useRef(1);
@@ -100,6 +105,7 @@ export default function ComicReader({ book, onClose }) {
       setLoading(true);
       setError(null);
       setFailed({});
+      setPageSizes({});
       try {
         const res = await dataApi.localComicPages(book.id);
         if (cancelled) return;
@@ -211,6 +217,7 @@ export default function ComicReader({ book, onClose }) {
     setImages([]);
     setLocals({});
     setFailed({});
+    setPageSizes({});
     refererRef.current = '';
     if (scroll) scroll.scrollTop = 0;
 
@@ -553,21 +560,37 @@ export default function ComicReader({ book, onClose }) {
           {!error &&
             images.map((src, i) => {
               const local = failed[String(i)] ? null : locals[String(i)];
+              const shown = activePages.has(i) ? local : null;
               return (
                 <div
                   className="comic-page"
+                  data-page={i}
                   key={`${index}-${i}${failed[String(i)] ? '-retry' : ''}`}
                 >
-                  {local ? (
+                  {shown ? (
                     <img
-                      src={local}
+                      src={shown}
                       alt={`第 ${i + 1} 页`}
-                      loading="lazy"
+                      decoding="async"
                       draggable={false}
+                      style={
+                        pageSizes[String(i)]
+                          ? { aspectRatio: `${pageSizes[String(i)].w} / ${pageSizes[String(i)].h}` }
+                          : undefined
+                      }
+                      onLoad={(event) => {
+                        const img = event.currentTarget;
+                        if (!img.naturalWidth || !img.naturalHeight) return;
+                        setPageSizes((prev) =>
+                          prev[String(i)]?.w === img.naturalWidth && prev[String(i)]?.h === img.naturalHeight
+                            ? prev
+                            : { ...prev, [String(i)]: { w: img.naturalWidth, h: img.naturalHeight } },
+                        );
+                      }}
                       onError={() => setFailed((prev) => ({ ...prev, [String(i)]: true }))}
                       onClick={(event) => {
                         event.stopPropagation();
-                        setZoomed(local);
+                        setZoomed(shown);
                       }}
                     />
                   ) : failed[String(i)] ? (

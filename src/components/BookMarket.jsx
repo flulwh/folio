@@ -38,7 +38,7 @@ function MarketCard({ item, added, index, onOpen, spring }) {
   const isComic = Number(item.type) === 2;
   return (
     <motion.div
-      className="market-card"
+      className="market-card glass-card"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ ...spring, delay: Math.min(index, 16) * 0.016 }}
@@ -87,7 +87,7 @@ function SkeletonGrid() {
   return (
     <div className="market-grid" aria-hidden="true">
       {Array.from({ length: 12 }).map((_, i) => (
-        <div className="market-card market-skeleton" key={i}>
+        <div className="market-card market-skeleton glass-card" key={i}>
           <span className="market-cover" />
           <span className="market-skeleton-line" style={{ width: '72%' }} />
           <span className="market-skeleton-line" style={{ width: '46%' }} />

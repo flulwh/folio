@@ -67,7 +67,7 @@ afterEach(() => {
 });
 
 describe('cbz reader', () => {
-  it('只列图片，并按自然顺序排序', () => {
+  it('只列图片，并按自然顺序排序', async () => {
     const file = writeCbz(
       buildZip([
         { name: 'b/2.jpg', data: 'page-b2', method: 8 },
@@ -79,13 +79,13 @@ describe('cbz reader', () => {
       ])
     );
 
-    expect(pageCount(file)).toBe(3);
-    expect(readPage(file, 0)).toMatchObject({ name: 'a/2.webp', type: 'image/webp' });
-    expect(readPage(file, 1)).toMatchObject({ name: 'a/10.png', type: 'image/png' });
-    expect(readPage(file, 2)).toMatchObject({ name: 'b/2.jpg', type: 'image/jpeg' });
+    expect(await pageCount(file)).toBe(3);
+    expect(await readPage(file, 0)).toMatchObject({ name: 'a/2.webp', type: 'image/webp' });
+    expect(await readPage(file, 1)).toMatchObject({ name: 'a/10.png', type: 'image/png' });
+    expect(await readPage(file, 2)).toMatchObject({ name: 'b/2.jpg', type: 'image/jpeg' });
   });
 
-  it('store 与 deflate 都能还原原始字节', () => {
+  it('store 与 deflate 都能还原原始字节', async () => {
     const file = writeCbz(
       buildZip([
         { name: '001.jpg', data: Buffer.from('stored-bytes'), method: 0 },
@@ -93,13 +93,13 @@ describe('cbz reader', () => {
       ])
     );
 
-    expect(readPage(file, 0)?.buffer.toString()).toBe('stored-bytes');
-    expect(readPage(file, 1)?.buffer.toString()).toBe('deflated-bytes'.repeat(64));
+    expect((await readPage(file, 0))?.buffer.toString()).toBe('stored-bytes');
+    expect((await readPage(file, 1))?.buffer.toString()).toBe('deflated-bytes'.repeat(64));
   });
 
-  it('越界返回 null，重新导入后缓存失效', () => {
+  it('越界返回 null，重新导入后缓存失效', async () => {
     const first = writeCbz(buildZip([{ name: '1.jpg', data: 'one' }]));
-    expect(readPage(first, 1)).toBeNull();
+    expect(await readPage(first, 1)).toBeNull();
 
     fs.writeFileSync(
       first,
@@ -111,7 +111,7 @@ describe('cbz reader', () => {
     // 同一路径、mtime 变了，必须重新扫中央目录
     const later = new Date(Date.now() + 5000);
     fs.utimesSync(first, later, later);
-    expect(pageCount(first)).toBe(2);
+    expect(await pageCount(first)).toBe(2);
   });
 
   it('MIME 兜底', () => {
@@ -119,13 +119,13 @@ describe('cbz reader', () => {
     expect(mimeOf('unknown.bin')).toBe('image/jpeg');
   });
 
-  it('ZIP64 目录与 64 位条目字段', () => {
+  it('ZIP64 目录与 64 位条目字段', async () => {
     const file = writeCbz(buildZip64([{ name: '1.jpg', data: 'zip64-page' }]));
-    expect(pageCount(file)).toBe(1);
-    expect(readPage(file, 0)?.buffer.toString()).toBe('zip64-page');
+    expect(await pageCount(file)).toBe(1);
+    expect((await readPage(file, 0))?.buffer.toString()).toBe('zip64-page');
   });
 
-  it('删书后清缓存，同路径重新导入能读到新页数', () => {
+  it('删书后清缓存，同路径重新导入能读到新页数', async () => {
     // 两次内容字节数相同（只是把 txt 换成同名长的第二张图），再把 mtime 固定到整秒：
     // 缓存 key（size + mtimeMs）才可能不变，用来验证 forgetComic 真的清了缓存。
     const file = writeCbz(buildZip([
@@ -133,15 +133,15 @@ describe('cbz reader', () => {
       { name: 'x.txt', data: 'two' },
     ]));
     fs.utimesSync(file, 1700000000, 1700000000);
-    expect(pageCount(file)).toBe(1);
+    expect(await pageCount(file)).toBe(1);
     fs.writeFileSync(file, buildZip([
       { name: '1.jpg', data: 'one' },
       { name: '2.jpg', data: 'two' },
     ]));
     fs.utimesSync(file, 1700000000, 1700000000);
-    expect(pageCount(file)).toBe(1);
+    expect(await pageCount(file)).toBe(1);
     forgetComic(file);
-    expect(pageCount(file)).toBe(2);
+    expect(await pageCount(file)).toBe(2);
   });
 });
 

@@ -22,6 +22,11 @@
      `--text-faint` `--line` `--line-strong` `--accent` `--accent-soft` `--accent-contrast` `--accent-ink`
    - 玻璃：`--glass-tint` `--glass-tint-strong` `--glass-surface` `--glass-inset`
      `--glass-stroke` `--glass-blur` `--glass-shadow` `--glass-shadow-lift`
+     `--glass-card-bg` `--glass-card-blur` `--glass-card-saturate` `--glass-card-radius`
+     `--glass-card-border` `--glass-card-shadow`
+     卡片层（设置分区、继续阅读、书卡、市场卡、公告卡、字体商店卡）统一使用 `.glass-card` 毛玻璃材质
+     （20px 圆角 / 18% 白底 / 20px 模糊 saturate 180% / 40% 白边 / 0 12px 32px rgba(15,23,42,0.18) 阴影），
+     深色由 `--glass-card-bg` / `--glass-card-border` / `--glass-card-shadow` 覆盖。
    - 字体：`--font-display`（宋/衬线，用于标题）`--font-sans`（界面）`--font-mono`（标签/数字）
    - 字号：`--fs-micro`(10.5) `--fs-caption`(11.5) `--fs-small`(12.5) `--fs-body`(13.5)
      `--fs-body-lg`(15) `--fs-title`(17) `--fs-heading`(22) `--fs-display`(30) `--fs-mega`(44)

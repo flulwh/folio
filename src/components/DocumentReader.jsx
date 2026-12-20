@@ -240,6 +240,9 @@ export default function DocumentReader({ book, onClose }) {
         const pdfjs = await import('pdfjs-dist');
         const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
         pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+        // renderer worker：把页面绘制搬进 OffscreenCanvas，主线程只收 ImageBitmap
+        const renderer = await import('pdfjs-dist/build/pdf.renderer.min.mjs?url');
+        pdfjs.GlobalWorkerOptions.rendererSrc = renderer.default;
         // 只把 pdf.js 要的那几段（xref、对象流、当前页资源）现读过来，
         // 整本 PDF 不进主进程堆，也不整份穿过 IPC。
         transport = new pdfjs.PDFDataRangeTransport(size, null);
@@ -263,6 +266,10 @@ export default function DocumentReader({ book, onClose }) {
           rangeChunkSize: 256 * 1024,
           disableStream: true,
           disableAutoFetch: true,
+          // 硬件加速绘制 + 大页兜底：超大图不直接撕内存
+          enableHWA: true,
+          maxImageSize: 16 * 1024 * 1024,
+          canvasMaxAreaInBytes: 256 * 1024 * 1024,
         });
         doc = await task.promise;
         if (cancelled) return;
@@ -312,15 +319,21 @@ export default function DocumentReader({ book, onClose }) {
         const availW = Math.max(240, (stage?.clientWidth || 900) - 64);
         const availH = Math.max(240, (stage?.clientHeight || 900) - 32);
         const scale = Math.max(0.15, Math.min(availW / base.width, availH / base.height));
-        const dpr = Math.min(3, window.devicePixelRatio || 1);
+        // 高 DPR 屏收益递减、canvas 面积平方膨胀：2.5 已覆盖绝大多数屏
+        const dpr = Math.min(2.5, window.devicePixelRatio || 1);
         const viewport = page.getViewport({ scale: scale * dpr });
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        canvas.style.width = `${Math.floor(viewport.width / dpr)}px`;
-        canvas.style.height = `${Math.floor(viewport.height / dpr)}px`;
+        const w = Math.floor(viewport.width);
+        const h = Math.floor(viewport.height);
+        // 尺寸没变就复用画布与 context：翻页重绘不重新分配位图
+        if (canvas.width !== w) canvas.width = w;
+        if (canvas.height !== h) canvas.height = h;
+        canvas.style.width = `${Math.floor(w / dpr)}px`;
+        canvas.style.height = `${Math.floor(h / dpr)}px`;
         const context = canvas.getContext('2d', { alpha: false });
         task = page.render({ canvasContext: context, viewport });
         await task.promise;
+        // 渲染完释放该页在 worker 里缓存的中间数据，长文档翻页内存平稳
+        page.cleanup();
       } catch (err) {
         // 翻页太快会取消上一张的渲染，这类异常不用提示
         if (!cancelled && err?.name !== 'RenderingCancelledException') {

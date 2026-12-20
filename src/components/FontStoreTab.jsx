@@ -130,7 +130,7 @@ export default function FontStoreTab() {
           const pct = tick?.total ? Math.min(100, Math.round((tick.received / tick.total) * 100)) : 0;
           const confirming = pendingRemove === local?.id;
           return (
-            <div key={font.id} className="font-store-card">
+            <div key={font.id} className="font-store-card glass-card">
               <div className="font-store-card-head">
                 <div className="font-store-name">
                   {font.name}

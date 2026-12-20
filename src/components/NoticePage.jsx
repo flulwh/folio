@@ -49,7 +49,7 @@ export default function NoticePage({ onClose }) {
               ordered.map((item) => {
                 const unread = !seen.includes(item.id);
                 return (
-                  <article className="notice-card" key={item.id} data-unread={unread}>
+                  <article className="notice-card glass-card" key={item.id} data-unread={unread}>
                     <div className="notice-card-head">
                       <strong>{item.title}</strong>
                       {unread && <em className="notice-unread" aria-label="未读" />}

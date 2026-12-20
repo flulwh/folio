@@ -119,6 +119,13 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.62);
   --glass-shadow-lift: 0 34px 74px -28px rgba(0, 0, 0, 0.46), 0 4px 14px -6px rgba(0, 0, 0, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 0.74);
+  /* 毛玻璃卡片：书架书卡、继续阅读、设置分区、市场卡、公告卡、字体商店卡共用一套材质 */
+  --glass-card-bg: rgba(255, 255, 255, 0.18);
+  --glass-card-blur: 20px;
+  --glass-card-saturate: 180%;
+  --glass-card-radius: 20px;
+  --glass-card-border: rgba(255, 255, 255, 0.4);
+  --glass-card-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
   --ambient-a: color-mix(in srgb, var(--accent) 26%, transparent);
   --ambient-b: color-mix(in srgb, var(--accent) 12%, transparent);
   --ambient-c: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -275,5 +282,8 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
   --glass-shadow-lift: 0 36px 78px -28px rgba(0, 0, 0, 0.88), 0 4px 14px -6px rgba(0, 0, 0, 0.54),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --glass-card-bg: rgba(28, 30, 38, 0.42);
+  --glass-card-border: rgba(255, 255, 255, 0.16);
+  --glass-card-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 }

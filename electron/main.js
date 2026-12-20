@@ -3,7 +3,7 @@ import electron from 'electron';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
-import { fileURLToPath, pathToFileURL } from 'url';
+import { pathToFileURL } from 'url';
 import { domainToUnicode } from 'url';
 import { createCloudStore } from './cloudstore.js';
 import { createLogger, redactSecrets } from './logger.js';
@@ -60,6 +60,15 @@ const loadSources = lazyModule(() => import('./sources.js'));
 const loadReplace = lazyModule(() => import('./replace.js'));
 const loadRepo = lazyModule(() => import('./repo.js'));
 
+// V8 编译缓存：把主进程模块的编译结果写到磁盘，下次启动直接反序列化，
+// 冷启动解析成本明显下降。API 缺失（旧 Node）或磁盘只读时静默跳过。
+try {
+  module.enableCompileCache?.();
+} catch {}
+
+// 沉浸式阅读不需要菜单栏：Windows / Linux 直接移除，macOS 保留（复制粘贴等系统快捷键依赖它）。
+// 不必等 app ready —— 菜单在窗口创建前就该消失，否则启动头几百毫秒还带着默认菜单。
+if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
 
 // 有些 Windows 环境（受限账户、安全软件、缺少 AppContainer 支持）里 Chromium 的
 // 沙箱初始化会直接失败，进程一秒都活不到主进程 JS 跑完，表现就是「双击 exe 毫无反应」。
@@ -68,9 +77,6 @@ if (process.env.FOLIO_NO_SANDBOX === '1' || process.argv.includes('--no-sandbox'
   app.commandLine.appendSwitch('no-sandbox');
   app.commandLine.appendSwitch('disable-gpu-sandbox');
 }
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -154,7 +160,7 @@ const log = createLogger({ dir: dataDir, level: process.env.FOLIO_LOG_LEVEL || '
 const degrade = createDegrade((scope, message, meta) => log.debug(scope, message, meta));
 // 书源引擎跑在独立 utilityProcess 里：同步 curl、HTML/XPath 解析与 @js: 规则都在那边，
 // 主进程只转发调用。抓一章书最多要等十几秒，留在主进程会把 IPC 和局域网一起卡住。
-const sourceHost = createSourceHost({ workerPath: path.join(__dirname, 'source-worker.js'), log });
+const sourceHost = createSourceHost({ workerPath: path.join(import.meta.dirname, 'source-worker.js'), log });
 // 字体商店：目录缓存 + 流式下载。走 Electron 的 net.fetch，能吃到系统代理。
 const fontStore = createFontStore({
   dataDir,
@@ -804,7 +810,7 @@ function createWindow(options = {}) {
     // macOS 用原生 inset 交通灯；Windows 上可切成自绘的 macOS 风格边框。
     ...frameWindowOptions(),
     webPreferences: {
-      preload: path.join(__dirname, '..', 'preload', 'preload.cjs'),
+      preload: path.join(import.meta.dirname, '..', 'preload', 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       spellcheck: false,
@@ -835,7 +841,7 @@ function createWindow(options = {}) {
   if (isDev) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL || 'http://127.0.0.1:5173');
   } else {
-    win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+    win.loadFile(path.join(import.meta.dirname, '..', 'renderer', 'index.html'));
   }
 
   // 双保险：ready-to-show 在渲染进程崩溃、GPU 初始化失败等情况下不会触发，
@@ -979,8 +985,6 @@ if (!gotSingleInstanceLock) {
 
 if (gotSingleInstanceLock) app.whenReady().then(() => {
   appReady = true;
-  // 沉浸式阅读不需要菜单栏：Windows / Linux 直接移除，macOS 保留（复制粘贴等系统快捷键依赖它）。
-  if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
 
   // 封面协议：只允许读 covers 目录下的单个文件名，防止路径穿越。
   protocol.handle('folio-cover', async (request) => {
@@ -1026,7 +1030,7 @@ if (gotSingleInstanceLock) app.whenReady().then(() => {
       if (!Number.isInteger(index) || index < 0) return new Response('bad request', { status: 400 });
       const hit = findLocalComic(bookId);
       if (!hit) return new Response('not found', { status: 404 });
-      const page = readComicPage(hit.file, index);
+      const page = await readComicPage(hit.file, index);
       if (!page) return new Response('not found', { status: 404 });
       return new Response(new Uint8Array(page.buffer), {
         headers: { 'Content-Type': page.type, 'Cache-Control': 'no-cache' },
@@ -1921,7 +1925,7 @@ ipcMain.handle('comic:local-pages', async (_e, bookId) => {
   const hit = findLocalComic(bookId);
   if (!hit) return { ok: false, error: '这本漫画不在书架目录里' };
   try {
-    return { ok: true, total: comicPageCount(hit.file) };
+    return { ok: true, total: await comicPageCount(hit.file) };
   } catch (err) {
     return { ok: false, error: err.message || '读不到这本漫画' };
   }

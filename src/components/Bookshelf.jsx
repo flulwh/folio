@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { LiquidGlass } from '@vepando/liquid-glass-react';
 import { useMotionKit } from '../design/motion.js';
@@ -59,7 +59,9 @@ function coverStyle(book) {
   };
 }
 
-function BookCard({
+// 书卡 memo 化：书多时 Bookshelf 任意 state 变化（公告轮播、拖拽高亮、缓存面板…）
+// 不再连带所有卡片重渲染。前提是传给卡片的回调引用稳定（见 Bookshelf 内 useCallback）。
+const BookCard = memo(function BookCard({
   book,
   percent,
   onOpen,
@@ -135,9 +137,8 @@ function BookCard({
   return (
     <ContextMenuArea items={menuItems} ariaLabel="书籍操作">
       <motion.div
-        className={`book-card${selecting && selected ? ' is-selected' : ''}`}
+        className={`book-card glass-card${selecting && selected ? ' is-selected' : ''}`}
         variants={variants}
-        layout
         custom={index}
         onClick={() => (selecting ? onToggle(book.id) : onOpen(book))}
         data-selectable={selecting ? 'true' : undefined}
@@ -193,7 +194,7 @@ function BookCard({
       </motion.div>
     </ContextMenuArea>
   );
-}
+});
 
 export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, onOpenNotices }) {
   const kit = useMotionKit();
@@ -241,6 +242,11 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
   const [pendingBatchRemove, setPendingBatchRemove] = useState(null);
   const [cacheBook, setCacheBook] = useState(null);
   const [cacheStats, setCacheStats] = useState(null);
+  /** 打开缓存详情面板（引用稳定，BookCard memo 的前提之一）。 */
+  const openCacheDialog = useCallback((book) => {
+    setCacheStats(null);
+    setCacheBook(book);
+  }, []);
   const [dragging, setDragging] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
@@ -606,7 +612,7 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
         <AnimatePresence>
           {lastReading && (
             <motion.section
-              className="continue-card"
+              className="continue-card glass-card"
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0, transition: { ...kit.spring.card, delay: 0.04 } }}
               exit={{ opacity: 0, y: -8, transition: { duration: kit.dur.fast, ease: kit.ease } }}
@@ -735,10 +741,7 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
                   onDelete={setPendingDelete}
                   onSend={sendToDevice}
                   canSend={canSendToDevice(book)}
-                  onCache={(b) => {
-                    setCacheStats(null);
-                    setCacheBook(b);
-                  }}
+                  onCache={openCacheDialog}
                 />
               ))}
             </AnimatePresence>
