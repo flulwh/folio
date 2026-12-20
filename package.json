@@ -15,7 +15,7 @@
     "start": "node scripts/start-electron.mjs",
     "check": "node scripts/verify-release.mjs && node scripts/verify-docs.mjs && npm run lint && npm run test",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run tests",
     "check:theme": "node tools/_theme-sync.mjs",
     "check:lan-edge": "node tools/_run-lan-edge.mjs",
     "check:lan-sync": "node tools/_lan-sync-check.mjs",
@@ -25,7 +25,9 @@
     "build:portable": "node scripts/build-win.mjs --win portable",
     "build:nsis": "node scripts/build-win.mjs --win nsis",
     "build:zip": "node scripts/build-win.mjs --win zip",
-    "preview": "electron-vite preview"
+    "preview": "electron-vite preview",
+    "dev:site": "vite --config site/vite.config.js",
+    "build:site": "vite build --config site/vite.config.js"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.2.1",
