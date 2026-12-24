@@ -16,6 +16,12 @@ const FONTS = [
   { key: 'mono', label: '等宽' },
 ];
 
+const TYPO_PRESETS = [
+  { key: 'compact', label: '紧凑', values: { fontSize: 16, lineHeight: 1.65, paragraphSpacing: 0.6, pageWidth: 820 } },
+  { key: 'balanced', label: '平衡', values: { fontSize: 18, lineHeight: 1.85, paragraphSpacing: 1, pageWidth: 700 } },
+  { key: 'serene', label: '舒展', values: { fontSize: 21, lineHeight: 2.05, paragraphSpacing: 1.3, pageWidth: 620 } },
+];
+
 function Slider({ label, value, min, max, step, unit, onChange }) {
   return (
     <div className="setting-row slider-row">
@@ -121,11 +127,33 @@ export default function SettingsPanel({
 
               <section className="settings-group">
                 <h3 className="settings-group-title">字体</h3>
+                <Segmented
+                  ariaLabel="字体族"
+                  options={FONTS.map((font) => ({ value: font.key, label: font.label }))}
+                  value={settings.fontFamily}
+                  onChange={(fontFamily) => onChange({ fontFamily })}
+                />
                 <FontManager compact onChange={onChange} />
               </section>
 
               <section className="settings-group">
                 <h3 className="settings-group-title">排版</h3>
+                <div className="typography-presets" role="group" aria-label="排版预设">
+                  {TYPO_PRESETS.map((preset) => {
+                    const active = Object.entries(preset.values).every(([key, value]) => settings[key] === value);
+                    return (
+                      <button
+                        key={preset.key}
+                        type="button"
+                        className={`typography-preset${active ? ' active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => onChange(preset.values)}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
                 <Slider
                   label="字号"
                   value={settings.fontSize}

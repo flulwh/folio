@@ -422,6 +422,27 @@
   .shelf-view-switch { order: 4; }
 }
 
+/* 排版预设：一组可复用的阅读节奏，按钮保持直角胶囊、令牌着色 */
+.typography-presets { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0 var(--sp-3); }
+.typography-preset {
+  appearance: none;
+  border: 1px solid var(--glass-stroke);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-soft);
+  font-size: var(--fs-sm, 13px);
+  padding: 5px 14px;
+  cursor: pointer;
+  transition: color .18s ease, background .18s ease, border-color .18s ease;
+}
+.typography-preset:hover { color: var(--text); border-color: var(--accent-soft, var(--glass-stroke)); }
+.typography-preset.active {
+  color: var(--text);
+  background: var(--glass-tint-strong);
+  border-color: var(--glass-stroke);
+  box-shadow: var(--glass-shadow);
+}
+
 @media (max-width: 520px) {
   .shelf-dock { bottom: var(--sp-2); padding: 0 var(--sp-2); }
   .shelf-dock .dock-glass { height: auto; max-width: calc(100vw - var(--sp-4)); }
