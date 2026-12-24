@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Sheet } from '../ui/Dialog.jsx';
 import NoteDialog from './NoteDialog.jsx';
-import { IconBookmark, IconHighlight, IconNote, IconX } from './Icons.jsx';
+import { IconBookmark, IconHighlight, IconNote, IconSearch, IconX } from './Icons.jsx';
 
 function when(timestamp) {
   const date = new Date(Number(timestamp) || Date.now());
@@ -31,6 +31,8 @@ export default function MarksPanel({
   onClose,
 }) {
   const [editing, setEditing] = useState(null);
+  const [kind, setKind] = useState('all');
+  const [query, setQuery] = useState('');
 
   const sorted = useMemo(
     () =>
@@ -45,6 +47,17 @@ export default function MarksPanel({
 
   const bookmarks = sorted.filter((item) => item.kind === 'bookmark').length;
   const highlights = sorted.length - bookmarks;
+
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return sorted.filter((item) => {
+      if (kind !== 'all' && item.kind !== kind) return false;
+      if (!needle) return true;
+      return [item.excerpt, item.note, item.chapter]
+        .filter(Boolean)
+        .some((text) => String(text).toLowerCase().includes(needle));
+    });
+  }, [sorted, kind, query]);
 
   return (
     <>
@@ -102,14 +115,66 @@ export default function MarksPanel({
                 </button>
               </div>
 
+              <div className="marks-filters">
+                <div className="marks-filter-tabs" role="tablist" aria-label="按类型筛选">
+                  {[
+                    ['all', '全部', sorted.length],
+                    ['bookmark', '书签', bookmarks],
+                    ['highlight', '划线', highlights],
+                  ].map(([value, label, count]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="tab"
+                      aria-selected={kind === value}
+                      className={`marks-filter${kind === value ? ' active' : ''}`}
+                      onClick={() => setKind(value)}
+                    >
+                      {label}
+                      <span>{count}</span>
+                    </button>
+                  ))}
+                </div>
+                <label className="marks-search">
+                  <IconSearch size={13} />
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="搜索摘录、笔记或章节"
+                    aria-label="搜索阅读痕迹"
+                    spellCheck={false}
+                  />
+                  {query && (
+                    <button type="button" onClick={() => setQuery('')} title="清除搜索">
+                      <IconX size={12} />
+                    </button>
+                  )}
+                </label>
+              </div>
+
               <div className="marks-list">
                 {sorted.length === 0 ? (
                   <div className="marks-empty">
                     <span>NO MARKS</span>
                     <p>点顶栏书签图标，或在段落上划一行字。</p>
                   </div>
+                ) : visible.length === 0 ? (
+                  <div className="marks-empty">
+                    <span>NO MATCH</span>
+                    <p>没有符合当前筛选的痕迹。</p>
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      onClick={() => {
+                        setKind('all');
+                        setQuery('');
+                      }}
+                    >
+                      查看全部
+                    </button>
+                  </div>
                 ) : (
-                  sorted.map((mark) => (
+                  visible.map((mark) => (
                     <div
                       key={mark.id}
                       className="mark-row"
@@ -171,7 +236,11 @@ export default function MarksPanel({
               </div>
 
               <footer className="panel-foot">
-                <span className="hint">点整行跳转 · B 加书签 · Esc 关闭</span>
+                <span className="hint">
+                  {visible.length === sorted.length
+                    ? '点整行跳转 · B 加书签 · Esc 关闭'
+                    : `显示 ${visible.length} / ${sorted.length} 条`}
+                </span>
                 <span className="panel-foot-actions" />
               </footer>
       </Sheet>

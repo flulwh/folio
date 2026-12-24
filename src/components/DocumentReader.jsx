@@ -98,6 +98,7 @@ export default function DocumentReader({ book, onClose }) {
   const [tocOpen, setTocOpen] = useState(false);
   const [pageNum, setPageNum] = useState(1);
   const [pageCount, setPageCount] = useState(0);
+  const [pageInput, setPageInput] = useState('');
   const [uiVisible, setUiVisible] = useState(true);
   const [resizeTick, setResizeTick] = useState(0);
 
@@ -430,6 +431,17 @@ export default function DocumentReader({ book, onClose }) {
     else setPageNum((n) => Math.min(pageCount || n, n + 1));
   }, [isEpub, pageCount]);
 
+  const jumpToPage = useCallback(
+    (event) => {
+      event.preventDefault();
+      const n = Number.parseInt(pageInput, 10);
+      if (!Number.isFinite(n) || !pageCount) return;
+      setPageNum(Math.max(1, Math.min(pageCount, n)));
+      setPageInput('');
+    },
+    [pageCount, pageInput]
+  );
+
   const handleClose = useCallback(() => {
     flushProgress();
     onClose();
@@ -483,6 +495,17 @@ export default function DocumentReader({ book, onClose }) {
         </div>
         <div className="reader-head-right">
           <span className="reader-percent">{formatPercent(percent)}</span>
+          {!isEpub && pageCount > 0 && (
+            <form className="doc-page-jump" onSubmit={jumpToPage}>
+              <input
+                aria-label="跳转页码"
+                inputMode="numeric"
+                placeholder={`${pageNum}/${pageCount}`}
+                value={pageInput}
+                onChange={(event) => setPageInput(event.target.value.replace(/\D/g, ''))}
+              />
+            </form>
+          )}
           {isEpub && toc.length > 0 && (
             <button
               className={`icon-btn${tocOpen ? ' active' : ''}`}

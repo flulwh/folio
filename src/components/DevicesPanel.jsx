@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppActions, useBooks, useDevices } from '../store/AppStore.jsx';
-import { IconChevron } from './Icons.jsx';
+import { IconChevron, IconSearch, IconX } from './Icons.jsx';
 import { Checkbox } from '../ui/Form.jsx';
 
 /**
@@ -166,6 +166,8 @@ export default function DevicesPanel() {
   const [batchAck, setBatchAck] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [bookQuery, setBookQuery] = useState('');
+  const [bookFilter, setBookFilter] = useState('all');
 
   const list = Array.isArray(devices) ? devices : [];
   const selected = list.find((item) => item.id === selectedId) || list[0] || null;
@@ -216,6 +218,21 @@ export default function DevicesPanel() {
     }
     return set;
   }, [snapshotBooks]);
+
+  const visibleSnapshotBooks = useMemo(() => {
+    const term = bookQuery.trim().toLowerCase();
+    return snapshotBooks.filter((entry) => {
+      const hash = String(entry?.hash || '').toLowerCase();
+      const local = localByHash.get(hash);
+      if (bookFilter === 'missing' && local) return false;
+      if (bookFilter === 'mismatch') {
+        if (!local) return false;
+        if (!Number(entry?.size) || !Number(local?.size) || Number(entry.size) === Number(local.size)) return false;
+      }
+      if (!term) return true;
+      return String(entry?.title || '').toLowerCase().includes(term);
+    });
+  }, [bookFilter, bookQuery, localByHash, snapshotBooks]);
 
   /** 桌面有、手机没有 → A3 补齐差集的候选。 */
   const localOnly = useMemo(
@@ -605,7 +622,37 @@ export default function DevicesPanel() {
 
         {snapshotBooks.length ? (
           <div>
-            {snapshotBooks.map((entry, index) => {
+            <div className="device-book-filters">
+              <label className="device-book-search">
+                <IconSearch size={13} />
+                <input
+                  value={bookQuery}
+                  onChange={(event) => setBookQuery(event.target.value)}
+                  placeholder="搜索手机上的书"
+                  spellCheck={false}
+                />
+                {bookQuery && (
+                  <button type="button" onClick={() => setBookQuery('')} title="清除搜索" aria-label="清除搜索">
+                    <IconX size={12} />
+                  </button>
+                )}
+              </label>
+              <div className="device-book-tabs">
+                <button type="button" className={bookFilter === 'all' ? 'active' : ''} onClick={() => setBookFilter('all')}>
+                  全部
+                </button>
+                <button type="button" className={bookFilter === 'missing' ? 'active' : ''} onClick={() => setBookFilter('missing')}>
+                  仅桌面没有
+                </button>
+                <button type="button" className={bookFilter === 'mismatch' ? 'active' : ''} onClick={() => setBookFilter('mismatch')}>
+                  仅内容不一致
+                </button>
+              </div>
+            </div>
+            {visibleSnapshotBooks.length === 0 && (
+              <p className="settings-hint">没有符合当前条件的书。</p>
+            )}
+            {visibleSnapshotBooks.map((entry, index) => {
               const hash = String(entry?.hash || '').toLowerCase();
               const local = localByHash.get(hash);
               const marker = !local
@@ -616,7 +663,7 @@ export default function DevicesPanel() {
               return (
                 <div
                   key={`${hash || 'book'}-${index}`}
-                  style={{ ...rowStyle, borderBottom: index === snapshotBooks.length - 1 ? 0 : rowStyle.borderBottom }}
+                  style={{ ...rowStyle, borderBottom: index === visibleSnapshotBooks.length - 1 ? 0 : rowStyle.borderBottom }}
                 >
                   <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <span

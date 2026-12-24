@@ -157,6 +157,40 @@ input.switch:checked::after {
   background: var(--bg);
 }
 
+.settings-nav-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--sp-3);
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  color: var(--text-faint);
+}
+
+.settings-nav-search:focus-within {
+  border-color: var(--accent);
+}
+
+.settings-nav-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-micro);
+}
+
+.settings-nav-empty {
+  margin: var(--sp-3) 0;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+}
+
 .settings-page .settings-nav-item {
   position: relative;
   height: 32px;
@@ -376,6 +410,90 @@ html[data-frame='macos'] .notice-page .settings-page-head {
   flex-direction: column;
   gap: var(--sp-2);
   padding: var(--sp-4) var(--sp-5);
+}
+
+.notice-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+}
+
+.notice-search {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--text-faint);
+}
+
+.notice-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.notice-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+
+.notice-search button {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.notice-filter-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--bg-sunken);
+}
+
+.notice-filter-tabs button {
+  padding: 5px 11px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  cursor: pointer;
+}
+
+.notice-filter-tabs button.active {
+  background: var(--bg-elevated);
+  color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+.notice-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-5) 0;
+  color: var(--text-faint);
+  font-size: var(--fs-small);
+}
+
+.notice-empty p {
+  margin: 0;
 }
 
 /* 公告页：每张公告自己是玻璃卡，外层分组就不该再画成一张玻璃卡（否则玻璃套玻璃）。
@@ -2349,6 +2467,73 @@ html[data-frame='macos'] .notice-page .settings-page-head {
   gap: var(--sp-2);
 }
 
+.device-book-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 var(--sp-3);
+}
+
+.device-book-search {
+  flex: 1;
+  min-width: 160px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  color: var(--text-faint);
+}
+
+.device-book-search:focus-within {
+  border-color: var(--accent);
+}
+
+.device-book-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+
+.device-book-search button {
+  display: inline-flex;
+  padding: 1px;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.device-book-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+}
+
+.device-book-tabs button {
+  padding: 4px 9px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  cursor: pointer;
+}
+
+.device-book-tabs button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .repo-page {
   font-family: var(--font-mono);
   font-size: var(--fs-micro);
@@ -2527,6 +2712,13 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 
 .log-line.debug .log-text {
   color: var(--text-faint);
+}
+
+.log-line mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: var(--accent-soft);
+  color: var(--text);
 }
 
 .log-empty {
@@ -2911,6 +3103,73 @@ html[data-frame='macos'] .notice-page .settings-page-head {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--sp-2);
+}
+
+.font-store-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.font-store-search {
+  flex: 1;
+  min-width: 160px;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--text-faint);
+}
+
+.font-store-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.font-store-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+
+.font-store-search button {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.font-store-toggle {
+  height: 32px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--bg-sunken);
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  cursor: pointer;
+}
+
+.font-store-toggle.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.font-store-empty-hint {
+  margin: var(--sp-2) 0;
+  color: var(--text-faint);
+  font-size: var(--fs-small);
 }
 
 .font-store-list {

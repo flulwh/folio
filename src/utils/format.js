@@ -38,6 +38,17 @@ export function estimateRemainingMinutes(charsLeft, cjkPerMinute = 420) {
   return `约 ${h} 小时${m ? ` ${m} 分钟` : ''}`;
 }
 
+/** 会话阅读时长：不足 1 分钟显示秒，小时级显示「X 小时 Y 分」。 */
+export function formatReadingDuration(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  if (total < 60) return `${total} 秒`;
+  const minutes = Math.floor(total / 60);
+  if (minutes < 60) return `${minutes} 分钟`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} 小时 ${rest} 分` : `${hours} 小时`;
+}
+
 export function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }

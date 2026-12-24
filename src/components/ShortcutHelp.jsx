@@ -1,10 +1,21 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal } from '../ui/Dialog.jsx';
 import { IconCommand, IconX } from './Icons.jsx';
 import { SHORTCUT_GROUPS } from '../utils/shortcuts.js';
 
 /** 「?」唤出的快捷键速查；也承担新手引导的作用。 */
 export default function ShortcutHelp({ open, onClose }) {
+  const [query, setQuery] = useState('');
+  const groups = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    if (!term) return SHORTCUT_GROUPS;
+    return SHORTCUT_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter(([keys, label]) =>
+        `${label} ${keys}`.toLowerCase().includes(term)
+      ),
+    })).filter((group) => group.items.length > 0);
+  }, [query]);
   return (
     <Modal
       open={open}
@@ -28,8 +39,25 @@ export default function ShortcutHelp({ open, onClose }) {
               </button>
             </header>
 
+            <label className="shortcuts-search">
+              <IconCommand size={13} />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="搜索动作或按键（如 翻页、Ctrl + K）"
+                spellCheck={false}
+              />
+              {query && (
+                <button type="button" onClick={() => setQuery('')} title="清除搜索" aria-label="清除搜索">
+                  <IconX size={13} />
+                </button>
+              )}
+            </label>
+
             <div className="shortcuts-grid">
-              {SHORTCUT_GROUPS.map((group) => (
+              {groups.length === 0 ? (
+                <p className="shortcuts-empty">没有匹配「{query.trim()}」的快捷键。</p>
+              ) : groups.map((group) => (
                 <section key={group.title} className="shortcut-group">
                   <h4>{group.title}</h4>
                   <ul>

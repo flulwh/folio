@@ -4,10 +4,30 @@ import {
   formatCount,
   formatDate,
   estimateRemainingMinutes,
+  formatReadingDuration,
   clamp,
   decodeBuffer,
   isProbablyTextFile,
 } from '../src/utils/format.js';
+
+describe('formatReadingDuration', () => {
+  it('不足一分钟返回秒', () => {
+    expect(formatReadingDuration(0)).toBe('0 秒');
+    expect(formatReadingDuration(59)).toBe('59 秒');
+  });
+
+  it('分钟与小时分组', () => {
+    expect(formatReadingDuration(60)).toBe('1 分钟');
+    expect(formatReadingDuration(3599)).toBe('59 分钟');
+    expect(formatReadingDuration(3600)).toBe('1 小时');
+    expect(formatReadingDuration(3660)).toBe('1 小时 1 分');
+  });
+
+  it('负数与非数字归零', () => {
+    expect(formatReadingDuration(-10)).toBe('0 秒');
+    expect(formatReadingDuration(NaN)).toBe('0 秒');
+  });
+});
 
 describe('formatPercent', () => {
   it('非正数与非法值都返回 0%', () => {

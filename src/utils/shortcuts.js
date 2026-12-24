@@ -8,6 +8,7 @@ export const SHORTCUT_GROUPS = [
   {
     title: '全局',
     items: [
+      [`${mod} + K`, '打开命令面板（搜书 / 跳转 / 导入）'],
       ['?', '打开 / 关闭快捷键说明'],
       ['Esc', '关闭弹窗、返回上一级'],
     ],

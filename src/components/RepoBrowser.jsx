@@ -50,6 +50,7 @@ export default function RepoBrowser({ onImported }) {
   const [busy, setBusy] = useState('');
   const [flash, setFlash] = useState('');
   const [installed, setInstalled] = useState({});
+  const [hideInstalled, setHideInstalled] = useState(false);
   // 快速切换「书源 / 订阅源」或连续搜索时，慢的旧请求可能后到并把新结果盖掉。
   // 用自增序号只认最后一次请求的结果。
   const reqSeq = useRef(0);
@@ -87,6 +88,8 @@ export default function RepoBrowser({ onImported }) {
   const haveName = useMemo(() => new Set(sources.map((item) => String(item.name || ''))), [sources]);
   const haveHost = useMemo(() => new Set(sources.map((item) => hostOf(item.baseUrl)).filter(Boolean)), [sources]);
   const isInstalled = (item) => Boolean(installed[item.id]) || haveName.has(item.name) || (item.host && haveHost.has(item.host));
+  const items = data?.items || [];
+  const visibleItems = hideInstalled ? items.filter((item) => !isInstalled(item)) : items;
 
   const switchKind = (next) => {
     if (next === kind) return;
@@ -173,7 +176,6 @@ export default function RepoBrowser({ onImported }) {
     }
   };
 
-  const items = data?.items || [];
   const pages = data?.pages || 1;
   const total = data?.total || 0;
 
@@ -222,6 +224,13 @@ export default function RepoBrowser({ onImported }) {
         </span>
         <div className="repo-actions">
           <button
+            type="button"
+            className={`btn tiny ghost${hideInstalled ? ' active' : ''}`}
+            onClick={() => setHideInstalled((value) => !value)}
+          >
+            {hideInstalled ? '显示已导入' : '隐藏已导入'}
+          </button>
+          <button
             className="btn tiny ghost"
             onClick={() => load(data.page - 1, query, kind)}
             disabled={loading || !data || data.page <= 1}
@@ -263,15 +272,15 @@ export default function RepoBrowser({ onImported }) {
           <IconSparkle size={20} />
           <h3>正在读取仓库…</h3>
         </div>
-      ) : items.length === 0 ? (
+      ) : visibleItems.length === 0 ? (
         <div className="source-empty">
           <IconSearch size={20} />
           <h3>没有匹配的{kind === 'sources' ? '书源' : '合集'}</h3>
-          <p>换个关键词试试。</p>
+          <p>{items.length > 0 ? '当前页都已导入，换页或关闭「隐藏已导入」查看。' : '换个关键词试试。'}</p>
         </div>
       ) : (
         <ul className="source-list repo-list">
-          {items.map((item) => {
+          {visibleItems.map((item) => {
             const done = isInstalled(item);
             return (
               <motion.li key={item.id} className="source-row repo-row" layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>

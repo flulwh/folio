@@ -7,6 +7,7 @@ import {
   IconArrowLeft,
   IconChevron,
   IconList,
+  IconSearch,
   IconMaximize,
   IconX,
   IconBook,
@@ -41,8 +42,17 @@ export default function ComicReader({ book, onClose }) {
   const [error, setError] = useState(null);
   const [uiVisible, setUiVisible] = useState(true);
   const [tocOpen, setTocOpen] = useState(false);
+  const [tocQuery, setTocQuery] = useState('');
   const [zoomed, setZoomed] = useState(null);
   const [page, setPage] = useState(0);
+  const [pageInput, setPageInput] = useState('');
+  const visibleToc = useMemo(() => {
+    const needle = tocQuery.trim().toLowerCase();
+    if (!needle) return toc.map((item, i) => ({ item, i }));
+    return toc
+      .map((item, i) => ({ item, i }))
+      .filter(({ item }) => String(item.title || '').toLowerCase().includes(needle));
+  }, [toc, tocQuery]);
   // 放大层：缩放/平移交给 react-zoom-pan-pinch，这里只留展示用的比例读数
   const [zoomScale, setZoomScale] = useState(1);
   const [showTop, setShowTop] = useState(false);
@@ -351,6 +361,20 @@ export default function ComicReader({ book, onClose }) {
     scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const jumpToPage = useCallback(
+    (event) => {
+      event.preventDefault();
+      const n = Number.parseInt(pageInput, 10);
+      if (!Number.isFinite(n) || !images.length) return;
+      const target = Math.max(0, Math.min(images.length - 1, n - 1));
+      const node = scrollRef.current?.querySelectorAll('.comic-page')?.[target];
+      node?.scrollIntoView({ block: 'start' });
+      setPage(target);
+      setPageInput('');
+    },
+    [images.length, pageInput]
+  );
+
   /** 单页重试：远端页重新预取；本地漫画清掉失败标记后 <img> 会重新请求。 */
   const retryPage = useCallback(
     async (i) => {
@@ -642,9 +666,20 @@ export default function ComicReader({ book, onClose }) {
               </div>
             </div>            <div className="comic-head-right">
               {images.length > 0 && (
-                <span className="comic-page-count">
-                  第 {Math.min(page + 1, images.length)} / {images.length} 页
-                </span>
+                <>
+                  <span className="comic-page-count">
+                    第 {Math.min(page + 1, images.length)} / {images.length} 页
+                  </span>
+                  <form className="comic-page-jump" onSubmit={jumpToPage}>
+                    <input
+                      aria-label="跳转页码"
+                      inputMode="numeric"
+                      placeholder="跳页"
+                      value={pageInput}
+                      onChange={(event) => setPageInput(event.target.value.replace(/\D/g, ''))}
+                    />
+                  </form>
+                </>
               )}
               <span className="comic-count">
                 {localComic ? (images.length ? `共 ${images.length} 页` : '—') : total ? `第 ${index + 1} / ${total} 章` : '—'}
@@ -720,17 +755,41 @@ export default function ComicReader({ book, onClose }) {
           >
             <div className="comic-toc-head">
               <span>目录</span>
-              <button className="icon-btn" onClick={() => setTocOpen(false)}>
+              <button
+                className="icon-btn"
+                onClick={() => {
+                  setTocOpen(false);
+                  setTocQuery('');
+                }}
+              >
                 <IconX size={16} />
               </button>
             </div>
             <div className="comic-toc-meta">{book.name} · 共 {total} 章</div>
+            <label className="comic-toc-search">
+              <IconSearch size={14} />
+              <input
+                value={tocQuery}
+                onChange={(event) => setTocQuery(event.target.value)}
+                placeholder="搜索章节"
+                spellCheck={false}
+              />
+              {tocQuery && (
+                <button type="button" onClick={() => setTocQuery('')} title="清除">
+                  <IconX size={12} />
+                </button>
+              )}
+            </label>
             <ul className="comic-toc-list">
-              {toc.map((item, i) => (
+              {visibleToc.length === 0 && <li className="comic-toc-empty">没有匹配的章节</li>}
+              {visibleToc.map(({ item, i }) => (
                 <li key={`${item.url}-${i}`}>
                   <button
                     className={`comic-toc-item${i === index ? ' active' : ''}`}
-                    onClick={() => goTo(i)}
+                    onClick={() => {
+                      goTo(i);
+                      setTocOpen(false);
+                    }}
                   >
                     <span className="comic-toc-index">{String(i + 1).padStart(3, '0')}</span>
                     <span className="comic-toc-title">{item.title}</span>

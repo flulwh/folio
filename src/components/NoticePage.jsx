@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNotices } from '../hooks/useNotices.js';
-import { IconArrowLeft, IconRefresh } from './Icons.jsx';
+import { IconArrowLeft, IconRefresh, IconSearch, IconX } from './Icons.jsx';
 
 /**
  * 公告中心：把原来散落在横幅与设置页里的公告收成一页。
@@ -10,6 +10,8 @@ import { IconArrowLeft, IconRefresh } from './Icons.jsx';
  */
 export default function NoticePage({ onClose }) {
   const { notices, seen, loading, reload, markRead, markAllRead } = useNotices();
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
 
   // 页面按日期倒序展示；横幅仍按 JSON 原始顺序取「第一条未读」。
   const ordered = useMemo(
@@ -17,6 +19,14 @@ export default function NoticePage({ onClose }) {
     [notices]
   );
   const unreadCount = notices.filter((item) => !seen.includes(item.id)).length;
+  const visible = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return ordered.filter((item) => {
+      if (filter === 'unread' && seen.includes(item.id)) return false;
+      if (!term) return true;
+      return `${item.title || ''} ${item.body || ''}`.toLowerCase().includes(term);
+    });
+  }, [filter, ordered, query, seen]);
 
   const openNotice = (item) => {
     if (item.url) window.readerAPI?.openExternal?.(item.url);
@@ -41,12 +51,45 @@ export default function NoticePage({ onClose }) {
       <div className="notice-page-body">
         <div className="notice-page-inner">
           <section className="settings-group">
+            {ordered.length > 0 && (
+              <div className="notice-filters">
+                <label className="notice-search">
+                  <IconSearch size={14} />
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="搜索公告标题或正文"
+                    spellCheck={false}
+                  />
+                  {query && (
+                    <button type="button" onClick={() => setQuery('')} title="清除搜索" aria-label="清除搜索">
+                      <IconX size={13} />
+                    </button>
+                  )}
+                </label>
+                <div className="notice-filter-tabs" role="tablist" aria-label="公告筛选">
+                  <button type="button" className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>
+                    全部 {ordered.length}
+                  </button>
+                  <button type="button" className={filter === 'unread' ? 'active' : ''} onClick={() => setFilter('unread')}>
+                    未读 {unreadCount}
+                  </button>
+                </div>
+              </div>
+            )}
             {loading && ordered.length === 0 ? (
               <p className="settings-hint">正在读取公告…</p>
             ) : ordered.length === 0 ? (
               <p className="settings-hint">暂时没有公告。断网时这里是空的，恢复网络后点「刷新」。</p>
+            ) : visible.length === 0 ? (
+              <div className="notice-empty">
+                <p>{filter === 'unread' && !query.trim() ? '公告已全部读完。' : `没有匹配「${query.trim()}」的公告。`}</p>
+                <button type="button" className="btn ghost small" onClick={() => { setQuery(''); setFilter('all'); }}>
+                  查看全部公告
+                </button>
+              </div>
             ) : (
-              ordered.map((item) => {
+              visible.map((item) => {
                 const unread = !seen.includes(item.id);
                 return (
                   <article className="notice-card glass-card" key={item.id} data-unread={unread}>

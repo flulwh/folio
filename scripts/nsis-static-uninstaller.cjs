@@ -24,7 +24,7 @@ const path = require('path');
 // 本补丁靠 electron-builder 内部 API（NsisTarget / nsisUtil / wine）实现，
 // 这些不是公开接口：升级 electron-builder 后签名一变补丁就会失效。失效时必须让构建
 // 直接失败，而不是 warn 之后悄悄回落到「执行安装包」那条在部分 Windows 上必挂的路径。
-const TESTED_BUILDER_MAJOR = '25';
+const TESTED_BUILDER_MAJOR = '26';
 
 function fail(message) {
   console.error(`[nsis-static-uninstaller] ${message}`);
@@ -34,7 +34,7 @@ function fail(message) {
 function install() {
   let NsisTarget;
   let nsisUtil;
-  let execWine;
+  let WineVmManager;
   let log;
 
   try {
@@ -43,7 +43,7 @@ function install() {
     require('app-builder-lib');
     ({ NsisTarget } = require('app-builder-lib/out/targets/nsis/NsisTarget'));
     nsisUtil = require('app-builder-lib/out/targets/nsis/nsisUtil');
-    ({ execWine } = require('app-builder-lib/out/wine'));
+    ({ WineVmManager } = require('app-builder-lib/out/vm/WineVm'));
     ({ log } = require('builder-util'));
   } catch (error) {
     fail(`加载 electron-builder 内部模块失败，补丁未生效：${error.message}`);
@@ -58,8 +58,8 @@ function install() {
   }
 
   const { nsisTemplatesDir, UninstallerReader } = nsisUtil;
-  if (!NsisTarget || !UninstallerReader || typeof execWine !== 'function') {
-    fail('electron-builder 内部结构变了：找不到 NsisTarget / UninstallerReader / execWine');
+  if (!NsisTarget || !UninstallerReader || typeof WineVmManager !== 'function') {
+    fail('electron-builder 内部结构变了：找不到 NsisTarget / UninstallerReader / WineVmManager');
   }
 
   const original = NsisTarget.prototype.computeScriptAndSignUninstaller;
@@ -108,15 +108,16 @@ function install() {
     }
 
     if (!extracted) {
-      await execWine(installerPath, null, [], { env: { __COMPAT_LAYER: 'RunAsInvoker' } });
+      const wineVm = new WineVmManager(packager.config?.toolsets?.wine);
+      await wineVm.exec(installerPath, [], { env: { __COMPAT_LAYER: 'RunAsInvoker' } });
     } else {
       log.info({ file: uninstallerPath }, 'uninstaller extracted statically (installer was not executed)');
     }
 
-    await packager.sign(uninstallerPath);
+    await packager.signIf(uninstallerPath);
     delete defines.BUILD_UNINSTALLER;
     defines.UNINSTALLER_OUT_FILE = uninstallerPath;
-    return script;
+    return { script, isCustomScript: false };
   }
 
   computeScriptAndSignUninstaller.__folioStaticUninstaller = true;

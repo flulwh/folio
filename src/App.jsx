@@ -5,6 +5,7 @@ import { useAppActions, useBooks, useLoaded, useSettings, useThemeState } from '
 import Bookshelf from './components/Bookshelf.jsx';
 import Reader from './components/Reader.jsx';
 import ShortcutHelp from './components/ShortcutHelp.jsx';
+import CommandPalette from './components/CommandPalette.jsx';
 import TrafficLights from './components/TrafficLights.jsx';
 import { ToastBridge, Toaster } from './ui/Toast.jsx';
 import NoticeBanner from './components/NoticeBanner.jsx';
@@ -57,10 +58,11 @@ export default function App() {
   const settings = useSettings();
   const { activeTheme } = useThemeState();
   const loaded = useLoaded();
-  const { notify, readBookText } = useAppActions();
+  const { notify, readBookText, addBookFromPicker } = useAppActions();
   const [activeBookId, setActiveBookId] = useState(null);
   const [view, setView] = useState('shelf');
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const [texts, setTexts] = useState({});
   const readingIds = useRef(new Set());
 
@@ -228,6 +230,11 @@ export default function App() {
   useEffect(() => {
     const onKey = (event) => {
       if (event.defaultPrevented) return;
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen((open) => !open);
+        return;
+      }
       if (event.key !== '?' && !(event.key === '/' && event.shiftKey)) return;
       const tag = (event.target?.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || event.target?.isContentEditable) return;
@@ -237,6 +244,16 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  const navigateFromPalette = useCallback((nextView) => {
+    setActiveBookId(null);
+    setView(nextView);
+  }, []);
+
+  const importFromPalette = useCallback(async () => {
+    const book = await addBookFromPicker();
+    if (book) setActiveBookId(book.id);
+  }, [addBookFromPicker]);
 
   return (
     <MotionConfig
@@ -345,6 +362,7 @@ export default function App() {
               onOpenMarket={() => setView('market')}
               onOpenSettings={() => setView('settings')}
               onOpenNotices={() => setView('notices')}
+              onOpenCommand={() => setCommandOpen(true)}
             />
           </motion.div>
         )}
@@ -353,6 +371,14 @@ export default function App() {
       <Toaster />
       <ToastBridge />
       <ShortcutHelp open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <CommandPalette
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        books={books}
+        onOpenBook={openBook}
+        onNavigate={navigateFromPalette}
+        onImport={importFromPalette}
+      />
       {drawTrafficLights ? (
         <TrafficLights onDoubleClickBlank={handleTitleBarDoubleClick} />
       ) : null}

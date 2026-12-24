@@ -1,6 +1,6 @@
 {
   "name": "immersive-reader",
-  "version": "2.19.1",
+  "version": "2.19.2",
   "description": "A minimalist, immersive e-book reader built with Electron and React.",
   "license": "MIT",
   "author": "Folio contributors",

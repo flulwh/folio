@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppActions, useFonts } from '../store/AppStore.jsx';
 import { fontFamilyName } from '../hooks/useFontLoader.js';
+import { IconSearch, IconX } from './Icons.jsx';
 
 /**
  * 字体商店。
@@ -35,6 +36,8 @@ export default function FontStoreTab() {
   const [progress, setProgress] = useState({});
   const [busyId, setBusyId] = useState('');
   const [pendingRemove, setPendingRemove] = useState('');
+  const [query, setQuery] = useState('');
+  const [onlyInstalled, setOnlyInstalled] = useState(false);
 
   const load = useCallback(
     async (force) => {
@@ -94,6 +97,19 @@ export default function FontStoreTab() {
     await load(false);
   };
 
+  const installedIds = useMemo(
+    () => new Set(installed.map((item) => item.catalogId || item.id)),
+    [installed]
+  );
+  const visibleFonts = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return catalog.fonts.filter((font) => {
+      if (onlyInstalled && !installedIds.has(font.id)) return false;
+      if (!term) return true;
+      return `${font.name || ''} ${font.family || ''} ${font.description || ''}`.toLowerCase().includes(term);
+    });
+  }, [catalog.fonts, installedIds, onlyInstalled, query]);
+
   if (catalog.loading && !catalog.fonts.length) {
     return <p className="font-store-hint">正在获取字体目录…</p>;
   }
@@ -122,8 +138,35 @@ export default function FontStoreTab() {
         </button>
       </div>
 
+      <div className="font-store-filters">
+        <label className="font-store-search">
+          <IconSearch size={13} />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="搜索字体名称或家族"
+            spellCheck={false}
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery('')} title="清除搜索" aria-label="清除搜索">
+              <IconX size={12} />
+            </button>
+          )}
+        </label>
+        <button
+          type="button"
+          className={`font-store-toggle${onlyInstalled ? ' active' : ''}`}
+          onClick={() => setOnlyInstalled((value) => !value)}
+        >
+          仅看已安装
+        </button>
+      </div>
+
       <div className="font-store-list">
-        {catalog.fonts.map((font) => {
+        {visibleFonts.length === 0 && (
+          <p className="font-store-empty-hint">没有符合当前条件的字体。</p>
+        )}
+        {visibleFonts.map((font) => {
           const local = installed.find((item) => item.catalogId === font.id || item.id === font.id);
           const installing = busyId === font.id;
           const tick = progress[font.id];

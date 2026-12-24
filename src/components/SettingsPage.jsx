@@ -138,6 +138,7 @@ export default function SettingsPage({ onClose, onOpenNotices }) {
    * 旧分区停在 opacity:0 永不卸载，mode="wait" 也就永远不挂新内容（表现为空白）。
    */
   const [nav, setNav] = useState({ section: 'appearance', dir: 1 });
+  const [navQuery, setNavQuery] = useState('');
   const { section, dir } = nav;
   const goSection = useCallback((key) => {
     setNav((prev) => {
@@ -381,6 +382,12 @@ export default function SettingsPage({ onClose, onOpenNotices }) {
     return sources.filter((source) => String(source.name || '').toLowerCase().includes(q));
   }, [sources, sourceQuery]);
 
+  const visibleSections = useMemo(() => {
+    const term = navQuery.trim().toLowerCase();
+    if (!term) return SECTIONS;
+    return SECTIONS.filter((item) => item.label.toLowerCase().includes(term));
+  }, [navQuery]);
+
   const cloudCount = books.filter((book) => book.kind === 'cloud').length;
   const localCount = books.length - cloudCount;
   const unreadNoticeCount = notices.filter((item) => !seenNotices.includes(item.id)).length;
@@ -400,7 +407,17 @@ export default function SettingsPage({ onClose, onOpenNotices }) {
 
       <div className="settings-page-body">
         <nav className="settings-nav" aria-label="设置分类">
-          {SECTIONS.map(({ key, label, Icon }) => (
+          <label className="settings-nav-search">
+            <IconSearch size={13} />
+            <input
+              value={navQuery}
+              onChange={(event) => setNavQuery(event.target.value)}
+              placeholder="查找设置分区"
+              spellCheck={false}
+              aria-label="查找设置分区"
+            />
+          </label>
+          {visibleSections.map(({ key, label, Icon }) => (
             <button
               key={key}
               className={`settings-nav-item${section === key ? ' active' : ''}`}
@@ -411,6 +428,9 @@ export default function SettingsPage({ onClose, onOpenNotices }) {
               {key === 'sources' && <em>{sources.length}</em>}
             </button>
           ))}
+          {visibleSections.length === 0 && (
+            <p className="settings-nav-empty">没有匹配的分区</p>
+          )}
         </nav>
 
         <div className="settings-main">

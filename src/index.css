@@ -4201,6 +4201,30 @@ html[data-theme='night'] .cover-cloud {
   padding: 14px 2px 6px;
 }
 
+.market-history {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0 0;
+}
+
+.market-history-clear {
+  margin-left: auto;
+  border: 0;
+  border-radius: var(--r-pill);
+  padding: 4px 10px;
+  background: transparent;
+  font-size: var(--fs-caption);
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.market-history-clear:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
 .market-suggest-label {
   font-size: 11px;
   letter-spacing: 0.14em;
@@ -4906,6 +4930,54 @@ html[data-theme='night'] .cover-cloud {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(248px, 1fr));
   gap: 22px 32px;
+}
+
+.shortcuts-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--text-faint);
+}
+
+.shortcuts-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.shortcuts-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+
+.shortcuts-search button {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.shortcuts-search button:hover {
+  color: var(--accent);
+}
+
+.shortcuts-empty {
+  grid-column: 1 / -1;
+  margin: var(--sp-2) 0;
+  color: var(--text-faint);
+  font-size: var(--fs-small);
 }
 
 .shortcut-group h4 {

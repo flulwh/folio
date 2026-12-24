@@ -16,6 +16,16 @@ import {
 
 const SEARCH_LIMIT = 24;
 const SUGGESTIONS = ['玄幻', '都市', '修仙', '悬疑', '科幻', '系统'];
+const HISTORY_KEY = 'folio:market-history';
+
+function readHistory() {
+  try {
+    const value = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    return Array.isArray(value) ? value.filter((item) => typeof item === 'string').slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
 
 /* 离开书市去读书再回来时，把上一次的搜索状态接上（不落盘，只存在会话里） */
 let marketCache = null;
@@ -121,6 +131,7 @@ export default function BookMarket({ onClose, onOpenBook }) {
     () => new Set(cached?.picked || sources.filter((s) => s.enabled !== false).map((s) => s.id))
   );
   const [keyword, setKeyword] = useState(cached?.keyword || '');
+  const [history, setHistory] = useState(readHistory);
   const [results, setResults] = useState(cached?.results || null);
   const [errors, setErrors] = useState(cached?.errors || []);
   const [skipped, setSkipped] = useState(cached?.skipped || []);
@@ -228,6 +239,13 @@ export default function BookMarket({ onClose, onOpenBook }) {
         setSkipped(res?.skipped || []);
         setRemaining(res?.remaining || 0);
         setPage(nextPage);
+        setHistory((prev) => {
+          const next = [value, ...prev.filter((item) => item !== value)].slice(0, 8);
+          try {
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+          } catch {}
+          return next;
+        });
         setResults((prev) => {
           const base = append && Array.isArray(prev) ? prev : [];
           const seen = new Set(base.map((item) => item.key));
@@ -403,6 +421,36 @@ export default function BookMarket({ onClose, onOpenBook }) {
           </span>
         )}
       </div>
+
+      {history.length > 0 && (
+        <div className="market-history">
+          <span className="market-suggest-label">最近</span>
+          {history.map((word) => (
+            <button
+              key={word}
+              className="market-chip market-history-chip"
+              onClick={() => {
+                setKeyword(word);
+                inputRef.current?.focus();
+              }}
+            >
+              {word}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="market-history-clear"
+            onClick={() => {
+              setHistory([]);
+              try {
+                localStorage.removeItem(HISTORY_KEY);
+              } catch {}
+            }}
+          >
+            清空记录
+          </button>
+        </div>
+      )}
 
       <div className="market-body">
         <aside className="market-rail">

@@ -17,6 +17,7 @@ import {
   IconBook,
   IconCheck,
   IconCloud,
+  IconCommand,
   IconDatabase,
   IconShare,
   IconGrid,
@@ -196,7 +197,7 @@ const BookCard = memo(function BookCard({
   );
 });
 
-export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, onOpenNotices }) {
+export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, onOpenNotices, onOpenCommand }) {
   const kit = useMotionKit();
   // 级联节奏：苹果 18ms 紧凑，一列列亮起来刚好能看清
   const containerVariants = useMemo(() => {
@@ -224,9 +225,24 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
   const [sort, setSort] = useState(() => {
     try {
       const saved = localStorage.getItem('folio:shelf-sort');
-      return saved === 'added' || saved === 'name' ? saved : 'recent';
+      return saved === 'added' || saved === 'name' || saved === 'progress' ? saved : 'recent';
     } catch {
       return 'recent';
+    }
+  });
+  const [status, setStatus] = useState(() => {
+    try {
+      const saved = localStorage.getItem('folio:shelf-status');
+      return ['unread', 'reading', 'finished'].includes(saved) ? saved : 'all';
+    } catch {
+      return 'all';
+    }
+  });
+  const [density, setDensity] = useState(() => {
+    try {
+      return localStorage.getItem('folio:shelf-density') === 'compact' ? 'compact' : 'comfortable';
+    } catch {
+      return 'comfortable';
     }
   });
   useEffect(() => {
@@ -236,6 +252,20 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
       /* 隐私模式下写不了，忽略 */
     }
   }, [sort]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('folio:shelf-status', status);
+    } catch {
+      /* 隐私模式下写不了，忽略 */
+    }
+  }, [status]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('folio:shelf-density', density);
+    } catch {
+      /* 隐私模式下写不了，忽略 */
+    }
+  }, [density]);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -364,13 +394,49 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
   // 「继续阅读」大卡也需要封面：放在顶层调用，避免在 JSX 条件分支里用 hook
   const continueCoverSrc = useCachedCover(lastReading, coverTick);
 
+  const matchedBooks = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return books;
+    return books.filter((b) =>
+      [b.name, b.author]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(needle))
+    );
+  }, [books, query]);
+  const statusCounts = useMemo(() => {
+    const counts = { all: matchedBooks.length, unread: 0, reading: 0, finished: 0 };
+    for (const book of matchedBooks) {
+      const pct = percentOf(book);
+      if (pct >= 99.5) counts.finished += 1;
+      else if (pct > 0) counts.reading += 1;
+      else counts.unread += 1;
+    }
+    return counts;
+  }, [matchedBooks, percentOf]);
+  const statusOptions = useMemo(
+    () => [
+      { value: 'all', label: '全部', count: statusCounts.all },
+      { value: 'unread', label: '未读', count: statusCounts.unread },
+      { value: 'reading', label: '在读', count: statusCounts.reading },
+      { value: 'finished', label: '读完', count: statusCounts.finished },
+    ],
+    [statusCounts]
+  );
   const visibleBooks = useMemo(() => {
-    const list = books.filter((b) => b.name.toLowerCase().includes(query.trim().toLowerCase()));
+    const list = matchedBooks.filter((b) => {
+      if (status === 'all') return true;
+      const pct = percentOf(b);
+      if (status === 'finished') return pct >= 99.5;
+      if (status === 'reading') return pct > 0 && pct < 99.5;
+      return pct <= 0;
+    });
     const byRecent = (book) => progress[book.id]?.updatedAt || book.addedAt;
     if (sort === 'recent') return [...list].sort((a, b) => byRecent(b) - byRecent(a));
     if (sort === 'added') return [...list].sort((a, b) => b.addedAt - a.addedAt);
+    if (sort === 'progress') return [...list].sort((a, b) => percentOf(b) - percentOf(a));
+    if (sort === 'author') return [...list].sort((a, b) => String(a.author || '').localeCompare(String(b.author || ''), 'zh-Hans-CN'));
     return [...list].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
-  }, [books, query, sort, progress]);
+  }, [matchedBooks, status, sort, progress, percentOf]);
 
   /* ---------------- 多选（页面内局部状态，同安卓端约定不写盘） ---------------- */
 
@@ -677,6 +743,35 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
           ) : null}
         </div>
 
+        {books.length > 0 && (
+          <div className="shelf-toolbar">
+          <div className="shelf-filters" role="tablist" aria-label="按阅读状态筛选">
+            {statusOptions.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="tab"
+                aria-selected={status === option.value}
+                className={`shelf-filter${status === option.value ? ' active' : ''}`}
+                onClick={() => setStatus(option.value)}
+              >
+                {option.label}
+                <span className="shelf-filter-count">{option.count}</span>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="shelf-density"
+            onClick={() => setDensity((value) => (value === 'compact' ? 'comfortable' : 'compact'))}
+            title={density === 'compact' ? '切换到宽松布局' : '切换到紧凑布局'}
+            aria-pressed={density === 'compact'}
+          >
+            {density === 'compact' ? '宽松视图' : '紧凑视图'}
+          </button>
+          </div>
+        )}
+
         {books.length === 0 ? (
           <motion.div
             className="empty-shelf"
@@ -712,14 +807,24 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
         ) : visibleBooks.length === 0 ? (
           <div className="empty-search">
             <IconGrid size={22} />
-            <p>没有匹配「{query}」的书</p>
-            <button className="btn ghost" onClick={() => setQuery('')}>
-              清除搜索
+            {query ? (
+              <p>没有匹配「{query}」的书名或作者</p>
+            ) : (
+              <p>{status === 'unread' ? '没有未读的书' : status === 'reading' ? '没有在读的书' : '还没有读完的书'}</p>
+            )}
+            <button
+              className="btn ghost"
+              onClick={() => {
+                setQuery('');
+                setStatus('all');
+              }}
+            >
+              {query ? '清除搜索' : '查看全部'}
             </button>
           </div>
         ) : (
           <motion.div
-            className="book-grid"
+            className={`book-grid${density === 'compact' ? ' compact' : ''}`}
             variants={containerVariants}
             initial="hidden"
             animate="show"
@@ -782,13 +887,13 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
             </div>
           ) : (
             <div className="dock-inner">
-            <label className="search" title="搜索书名（/）">
+            <label className="search" title="搜索书名或作者（/）">
               <IconSearch size={16} />
               <input
                 ref={searchRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="搜索书名"
+                placeholder="搜索书名 / 作者"
                 spellCheck={false}
               />
               {query && (
@@ -805,6 +910,8 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
               options={[
                 { value: 'recent', label: '最近阅读' },
                 { value: 'added', label: '添加时间' },
+                { value: 'progress', label: '进度' },
+                { value: 'author', label: '作者' },
                 { value: 'name', label: '书名' },
               ]}
               value={sort}
@@ -846,6 +953,15 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
               aria-label="运行日志"
             >
               <IconTerminal size={16} />
+            </button>
+
+            <button
+              className="dock-icon-btn"
+              onClick={() => onOpenCommand?.()}
+              title="命令面板（Ctrl + K）"
+              aria-label="命令面板"
+            >
+              <IconCommand size={16} />
             </button>
 
             <button

@@ -28,6 +28,24 @@ function bodyOf(line) {
   return matched ? { tag: matched[2], message: matched[3] } : { tag: '', message: line };
 }
 
+function markMatches(text, keyword) {
+  const needle = keyword.trim();
+  if (!needle) return text;
+  const lower = text.toLowerCase();
+  const target = needle.toLowerCase();
+  const parts = [];
+  let from = 0;
+  let index = lower.indexOf(target, from);
+  while (index >= 0) {
+    if (index > from) parts.push(text.slice(from, index));
+    parts.push(<mark key={`${index}-${parts.length}`}>{text.slice(index, index + needle.length)}</mark>);
+    from = index + needle.length;
+    index = lower.indexOf(target, from);
+  }
+  parts.push(text.slice(from));
+  return parts;
+}
+
 /**
  * 日志面板：读主进程的环形缓冲，支持级别/关键词过滤，可复制、导出、打开目录。
  * 排查书源问题时，用户把这里的东西发过来就够了。
@@ -173,7 +191,7 @@ export default function LogPanel({ open, onClose }) {
                 <div className={`log-line ${levelOf(line)}`} key={`${index}-${line.slice(0, 24)}`}>
                   <span className="log-time">{timeOf(line)}</span>
                   <span className={`log-tag ${levelOf(line)}`}>{tag.replace(/[[\]]/g, '') || 'log'}</span>
-                  <span className="log-text">{message}</span>
+                  <span className="log-text">{markMatches(message, keyword)}</span>
                 </div>
               );
             })

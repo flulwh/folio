@@ -1,6 +1,17 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Sheet } from '../ui/Dialog.jsx';
 import { IconSearch, IconX } from './Icons.jsx';
+
+const HISTORY_KEY = 'folio:reader-search-history';
+
+function readHistory() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string').slice(0, 6) : [];
+  } catch {
+    return [];
+  }
+}
 
 /** 命中摘录：关键词用朱砂薄底标出来，前后文保持墨色。 */
 function Excerpt({ hit }) {
@@ -39,6 +50,21 @@ export default function SearchPanel({
 }) {
   const inputRef = useRef(null);
   const listRef = useRef(null);
+  const [history, setHistory] = useState(readHistory);
+
+  const remember = (value) => {
+    const term = value.trim();
+    if (!term) return;
+    setHistory((prev) => {
+      const next = [term, ...prev.filter((item) => item !== term)].slice(0, 6);
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+      } catch {
+        // 存储不可用时只保留当前会话内的最近搜索
+      }
+      return next;
+    });
+  };
 
   // 游标变化时把当前命中带进视口
   useEffect(() => {
@@ -89,6 +115,7 @@ export default function SearchPanel({
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') {
                     event.preventDefault();
+                    remember(query);
                     onStep(event.shiftKey ? -1 : 1);
                   } else if (event.key === 'Escape') {
                     event.preventDefault();
@@ -139,6 +166,29 @@ export default function SearchPanel({
                 <div className="search-empty">
                   <span>SEARCH</span>
                   <p>输入关键词，搜当前这本书。</p>
+                  {history.length > 0 && (
+                    <div className="search-history">
+                      <div className="search-history-head">
+                        <span>最近搜索</span>
+                        <button type="button" onClick={() => { setHistory([]); localStorage.removeItem(HISTORY_KEY); }}>
+                          清空
+                        </button>
+                      </div>
+                      <div className="search-history-list">
+                        {history.map((term) => (
+                          <button
+                            type="button"
+                            className="search-history-chip"
+                            key={term}
+                            onClick={() => onQueryChange(term)}
+                          >
+                            <IconSearch size={12} />
+                            {term}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : running && !total ? (
                 <div className="search-empty">
@@ -157,7 +207,10 @@ export default function SearchPanel({
                     key={`${hit.paraIndex}-${hit.start}`}
                     data-hit={index}
                     className={`search-hit${index === cursor ? ' active' : ''}`}
-                    onClick={() => onJump(hit, index)}
+                    onClick={() => {
+                      remember(query);
+                      onJump(hit, index);
+                    }}
                   >
                     <span className="search-hit-index">{String(index + 1).padStart(3, '0')}</span>
                     <span className="search-hit-body">

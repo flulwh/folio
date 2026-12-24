@@ -25,7 +25,7 @@ import {
   mapCloudChapters,
   parseBookCached,
 } from '../utils/chapters.js';
-import { clamp, estimateRemainingMinutes, formatPercent } from '../utils/format.js';
+import { clamp, estimateRemainingMinutes, formatPercent, formatReadingDuration } from '../utils/format.js';
 import { clampIndex } from '../utils/virtual.js';
 import TocPanel from './TocPanel.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
@@ -669,6 +669,21 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
     if (entry?.highlights?.length) className += ' para-highlighted';
     return <p className={className}>{text}</p>;
   };
+  const [sessionSeconds, setSessionSeconds] = useState(0);
+  useEffect(() => {
+    let active = document.visibilityState === 'visible';
+    const onVisibility = () => {
+      active = document.visibilityState === 'visible';
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const timer = window.setInterval(() => {
+      if (active) setSessionSeconds((seconds) => seconds + 1);
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   const items = [];
   for (let i = range.start; i < range.end && i < paragraphs.length; i += 1) {
@@ -913,8 +928,13 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
                 </motion.span>
               )}
             </AnimatePresence>
-            <span className="reader-remaining">
-              {finished ? '已读完' : `剩余 ${remainingText}`}
+            <span className="reader-bottom-right">
+              <span className="reader-session-time" title="本次阅读时长">
+                本次 {formatReadingDuration(sessionSeconds)}
+              </span>
+              <span className="reader-remaining">
+                {finished ? '已读完' : `剩余 ${remainingText}`}
+              </span>
             </span>
           </div>
         </motion.footer>
