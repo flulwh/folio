@@ -371,6 +371,12 @@
 .insight-bar { display: block; width: 100%; border-radius: var(--r-pill); background: var(--accent); }
 .insight-day-label { color: var(--text-faint); font-family: var(--font-mono); font-size: 9px; }
 .insights-note { margin: 0; color: var(--text-faint); font-size: var(--fs-caption); }
+.insights-recent { display: flex; align-items: baseline; gap: var(--sp-3); }
+.insights-recent-label { color: var(--text-faint); font-family: var(--font-mono); font-size: var(--fs-micro); letter-spacing: 0.12em; text-transform: uppercase; }
+.insights-recent-list { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.insights-recent-item { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 9px; border: 1px solid color-mix(in srgb, var(--line) 68%, transparent); border-radius: var(--r-pill); background: color-mix(in srgb, var(--bg) 50%, transparent); }
+.insights-recent-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); font-size: var(--fs-caption); }
+.insights-recent-progress { color: var(--accent); font-family: var(--font-mono); font-size: var(--fs-micro); }
 
 .shelf-toolbar { flex-wrap: wrap; gap: var(--sp-2); }
 .shelf-categories,

@@ -44,6 +44,19 @@ export default function ReadingInsights({ insights }) {
           </div>
         ))}
       </div>
+      {insights.recent?.length ? (
+        <div className="insights-recent" aria-label="最近阅读活动">
+          <span className="insights-recent-label">最近活动</span>
+          <div className="insights-recent-list">
+            {insights.recent.map((item) => (
+              <div className="insights-recent-item" key={item.id}>
+                <span className="insights-recent-name">{item.name}</span>
+                <span className="insights-recent-progress">{item.percent}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <p className="insights-note">本周阅读 {formatReadingDuration(insights.weekSeconds)} · 仅在本机统计，不离开你的设备</p>
     </section>
   );

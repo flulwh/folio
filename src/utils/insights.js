@@ -41,7 +41,17 @@ export function buildReadingInsights(books, progress, now = Date.now()) {
     streak += 1;
   }
   const weekSeconds = days.reduce((sum, item) => sum + item.seconds, 0);
-  return { totalSeconds, finished, reading, average, streak, weekSeconds, week: days };
+  const recent = books
+    .map((book) => ({
+      id: book.id,
+      name: book.name,
+      percent: Math.round(Math.max(0, Math.min(100, Number(progress[book.id]?.percent) || 0))),
+      updatedAt: Number(progress[book.id]?.updatedAt) || 0,
+    }))
+    .filter((item) => item.updatedAt > 0)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, 3);
+  return { totalSeconds, finished, reading, average, streak, weekSeconds, week: days, recent };
 }
 
 /** Add active reading seconds to one book without losing older daily buckets. */

@@ -21,6 +21,17 @@ describe('reading insights', () => {
     expect(result.week[6].seconds).toBe(60);
   });
 
+  it('surfaces the most recently touched books', () => {
+    const books = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+    const progress = {
+      a: { percent: 20, updatedAt: 100 },
+      b: { percent: 120, updatedAt: 300 },
+    };
+    const result = buildReadingInsights(books, progress, Date.now());
+    expect(result.recent[0]).toMatchObject({ id: 'b', name: 'B', percent: 100, updatedAt: 300 });
+    expect(result.recent[1].id).toBe('a');
+  });
+
   it('is empty and safe for new shelves', () => {
     const result = buildReadingInsights([], {}, Date.now());
     expect(result.totalSeconds).toBe(0);
