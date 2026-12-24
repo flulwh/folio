@@ -50,7 +50,7 @@
     "foliate-js": "github:readest/foliate-js#bdfac862d52a09c0e42a993ac76edd63d1080e24",
     "fontkit": "^3.0.0",
     "htmlparser2": "^12.0.0",
-    "lowdb": "^7.0.1",
+    "lowdb": "^8.0.3",
     "lucide-react": "^1.94.0",
     "motion": "^15.0.3",
     "pdfjs-dist": "^6.5.438",
