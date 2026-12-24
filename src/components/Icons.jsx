@@ -25,6 +25,7 @@ import {
   List,
   Maximize2,
   Pause,
+  Palette,
   Play,
   Plus,
   Columns3,
@@ -177,4 +178,8 @@ export function IconClock({ size = 18, ...rest }) {
 
 export function IconInfo({ size = 18, ...rest }) {
   return <Info size={size} {...base} {...rest} />;
+}
+
+export function IconPalette({ size = 18, ...rest }) {
+  return <Palette size={size} {...base} {...rest} />;
 }

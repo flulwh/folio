@@ -443,6 +443,15 @@
   box-shadow: var(--glass-shadow);
 }
 
+/* 阅读器主题浮层：四张主题色片 instantly 可切换 */
+.reader-theme-popover { min-width: 220px; padding: var(--sp-3); border-radius: var(--r-2xl); }
+.reader-theme-title { display: block; margin-bottom: var(--sp-2); font-size: var(--fs-xs, 11px); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-soft); }
+.reader-theme-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.reader-theme-swatch { appearance: none; border: 1px solid var(--line); border-radius: var(--r-lg, 14px); background: transparent; padding: var(--sp-2); display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text-soft); font-size: var(--fs-sm, 13px); cursor: pointer; transition: border-color .18s ease, color .18s ease; }
+.reader-theme-swatch:hover { color: var(--text); border-color: var(--accent); }
+.reader-theme-swatch.active { color: var(--text); border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.reader-theme-preview { width: 100%; height: 28px; border-radius: var(--r-sm, 8px); border: 1px solid var(--line); display: block; }
+
 @media (max-width: 520px) {
   .shelf-dock { bottom: var(--sp-2); padding: 0 var(--sp-2); }
   .shelf-dock .dock-glass { height: auto; max-width: calc(100vw - var(--sp-4)); }

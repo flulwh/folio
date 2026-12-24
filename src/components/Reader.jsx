@@ -8,6 +8,8 @@ import React, {
 import { AnimatePresence, motion } from 'motion/react';
 import { motionKitFor } from '../design/motion.js';
 import { useAppActions, useFonts, useMarks, useProgress, useSettings } from '../store/AppStore.jsx';
+import { useThemeState } from '../store/AppStore.jsx';
+import { Popover } from '../ui/Popover.jsx';
 import { useVirtualScroll } from '../hooks/useVirtualScroll.js';
 import { useReaderMeasure } from '../hooks/useReaderMeasure.js';
 import { useReaderMarks } from '../hooks/useReaderMarks.js';
@@ -41,6 +43,7 @@ import {
   IconMaximize,
   IconNote,
   IconPause,
+  IconPalette,
   IconPlay,
   IconSearch,
   IconType,
@@ -48,6 +51,7 @@ import {
 
 export default function Reader({ book, onClose, cloud = null, resume = true }) {
   const settings = useSettings();
+  const { themes, activeTheme } = useThemeState();
   // 动效只有一套 Apple 沉降曲线
   const kit = motionKitFor();
   const progress = useProgress();
@@ -812,6 +816,33 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
           <button className="icon-btn" onClick={() => handlersRef.current.toggleToc()} title="目录 (T)">
             <IconList />
           </button>
+          <Popover
+            trigger={
+              <button className="icon-btn" title={`主题 · ${activeTheme?.label || ''}`} aria-label="快速切换主题">
+                <IconPalette size={17} />
+              </button>
+            }
+            className="ui-popover reader-theme-popover"
+          >
+            <span className="reader-theme-title">阅读主题</span>
+            <div className="reader-theme-grid">
+              {themes.map((theme) => (
+                <button
+                  key={theme.id}
+                  type="button"
+                  className={`reader-theme-swatch${settings.theme === theme.id ? ' active' : ''}`}
+                  onClick={() => patchSettings({ theme: theme.id })}
+                  title={theme.label}
+                >
+                  <span
+                    className="reader-theme-preview"
+                    style={{ background: theme.tokens.bg, color: theme.tokens.accent }}
+                  />
+                  <span>{theme.label}</span>
+                </button>
+              ))}
+            </div>
+          </Popover>
           <button
             className="icon-btn"
             onClick={() => handlersRef.current.toggleSettings()}
