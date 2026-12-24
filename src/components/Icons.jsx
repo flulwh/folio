@@ -16,6 +16,8 @@ import {
   Command,
   Database,
   FileText,
+  Eye,
+  EyeOff,
   Folder,
   Highlighter,
   Heart,
@@ -182,4 +184,12 @@ export function IconInfo({ size = 18, ...rest }) {
 
 export function IconPalette({ size = 18, ...rest }) {
   return <Palette size={size} {...base} {...rest} />;
+}
+
+export function IconEye({ size = 18, ...rest }) {
+  return <Eye size={size} {...base} {...rest} />;
+}
+
+export function IconEyeOff({ size = 18, ...rest }) {
+  return <EyeOff size={size} {...base} {...rest} />;
 }

@@ -37,6 +37,8 @@ import NoteDialog from './NoteDialog.jsx';
 import {
   IconArrowLeft,
   IconBookmark,
+  IconEye,
+  IconEyeOff,
   IconChevron,
   IconHighlight,
   IconList,
@@ -849,6 +851,13 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
             title="阅读设置 (S)"
           >
             <IconType />
+          </button>
+          <button
+            className={`icon-btn${settings.autoHideUI ? ' active' : ''}`}
+            onClick={() => patchSettings({ autoHideUI: !settings.autoHideUI })}
+            title={settings.autoHideUI ? '关闭沉浸模式' : '开启沉浸模式'}
+          >
+            {settings.autoHideUI ? <IconEyeOff size={17} /> : <IconEye size={17} />}
           </button>
           <button className="icon-btn" onClick={toggleFullscreen} title="全屏 (F)">
             <IconMaximize size={17} />
