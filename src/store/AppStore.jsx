@@ -465,7 +465,7 @@ export const DEFAULT_SETTINGS = {
   },
 };
 
-const THEME_NAMES = ['paper', 'sepia', 'night', 'forest'];
+const THEME_NAMES = ['paper', 'sepia', 'night', 'forest', 'ivory', 'graphite', 'ink', 'terracotta', 'taupe', 'olive'];
 
 const normalizeCustomThemes = (list) =>
   (Array.isArray(list) ? list : []).map((item) => normalizeTheme(item)).filter(Boolean);
