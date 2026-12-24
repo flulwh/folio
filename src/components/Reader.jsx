@@ -53,7 +53,7 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
   const progress = useProgress();
   const marksMap = useMarks();
   const fonts = useFonts();
-  const { saveProgress, saveBookMarks, patchSettings, resetSettings, notify } = useAppActions();
+  const { saveProgress, saveReadingTime, saveBookMarks, patchSettings, resetSettings, notify } = useAppActions();
 
   // 正文用的字体栈：优先用户安装的字体，回退到基础字体族。
   // 选中的字体必须确实加载成功，否则正文会悄悄掉回默认字体 —— 这里做一次校验。
@@ -670,6 +670,7 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
     return <p className={className}>{text}</p>;
   };
   const [sessionSeconds, setSessionSeconds] = useState(0);
+  const pendingSeconds = useRef(0);
   useEffect(() => {
     let active = document.visibilityState === 'visible';
     const onVisibility = () => {
@@ -677,13 +678,23 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
     };
     document.addEventListener('visibilitychange', onVisibility);
     const timer = window.setInterval(() => {
-      if (active) setSessionSeconds((seconds) => seconds + 1);
+      if (!active) return;
+      setSessionSeconds((seconds) => seconds + 1);
+      pendingSeconds.current += 1;
+      if (pendingSeconds.current >= 20) {
+        saveReadingTime(book.id, pendingSeconds.current);
+        pendingSeconds.current = 0;
+      }
     }, 1000);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
+      if (pendingSeconds.current) {
+        saveReadingTime(book.id, pendingSeconds.current);
+        pendingSeconds.current = 0;
+      }
     };
-  }, []);
+  }, [book.id, saveReadingTime]);
 
   const items = [];
   for (let i = range.start; i < range.end && i < paragraphs.length; i += 1) {

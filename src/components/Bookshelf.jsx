@@ -9,6 +9,16 @@ import LogPanel from './LogPanel.jsx';
 import Segmented from './Segmented.jsx';
 import { SAMPLE_BOOK_CONTENT, SAMPLE_BOOK_NAME } from '../data/sampleBook.js';
 import { decodeBuffer, formatDate, formatPercent, isEbookFile, isProbablyTextFile } from '../utils/format.js';
+import {
+  buildReadingInsights,
+  libraryMetaFor,
+  readLibraryMeta,
+  readShelfOrder,
+  writeLibraryMeta,
+  writeShelfOrder,
+} from '../utils/insights.js';
+import ReadingInsights from './ReadingInsights.jsx';
+import BookDetail from './BookDetail.jsx';
 import { useCachedCover, useCoverReadyTick, usePrimeShelfCovers } from '../hooks/useCachedCover.js';
 import { useNotices } from '../hooks/useNotices.js';
 import { ContextMenuArea } from '../ui/Menu.jsx';
@@ -21,6 +31,8 @@ import {
   IconDatabase,
   IconShare,
   IconGrid,
+  IconHeart,
+  IconInfo,
   IconPlus,
   IconSearch,
   IconSettings,
@@ -77,6 +89,15 @@ const BookCard = memo(function BookCard({
   selected,
   onToggle,
   onEnterSelection,
+  favorite,
+  archived,
+  onDetail,
+  dragging,
+  dragOver,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
 }) {
   const percentValue = Math.min(100, Math.max(0, percent || 0));
   const finished = percentValue >= 99.5;
@@ -126,10 +147,13 @@ const BookCard = memo(function BookCard({
           {finished ? '已读完' : formatPercent(percentValue)}
         </span>
       )}
+      {favorite && <span className="cover-favorite" title="已收藏"><IconHeart size={12} /></span>}
+      {archived && <span className="cover-archived">已归档</span>}
     </button>
   );
 
   const menuItems = [];
+  menuItems.push({ key: 'detail', label: '书籍详情', onSelect: () => onDetail(book) });
   // 多选入口：从单卡菜单进，默认选中当前这本（同安卓端）。
   menuItems.push({ key: 'select', label: '多选', onSelect: () => onEnterSelection(book) });
   if (canSend) menuItems.push({ key: 'send', label: '发送到手机', onSelect: () => onSend(book) });
@@ -138,11 +162,18 @@ const BookCard = memo(function BookCard({
   return (
     <ContextMenuArea items={menuItems} ariaLabel="书籍操作">
       <motion.div
-        className={`book-card glass-card${selecting && selected ? ' is-selected' : ''}`}
+        className={`book-card glass-card${selecting && selected ? ' is-selected' : ''}${
+          dragging ? ' is-dragging' : ''
+        }${dragOver ? ' is-drag-over' : ''}`}
         variants={variants}
         custom={index}
         onClick={() => (selecting ? onToggle(book.id) : onOpen(book))}
         data-selectable={selecting ? 'true' : undefined}
+        draggable={!selecting}
+        onDragStart={onDragStart}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
+        onDragEnd={onDragEnd}
       >
         {cover}
         <div className="book-meta">
@@ -163,6 +194,18 @@ const BookCard = memo(function BookCard({
             </div>
           </div>
           <div className="book-actions">
+            {!selecting && (
+              <button
+                className="icon-btn ghost book-delete"
+                title="书籍详情"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDetail(book);
+                }}
+              >
+                <IconInfo size={16} />
+              </button>
+            )}
             {!selecting && book.kind === 'cloud' && (
               <button
                 className="icon-btn ghost book-delete"
@@ -245,6 +288,27 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
       return 'comfortable';
     }
   });
+  const [viewMode, setViewMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem('folio:shelf-view');
+      return ['editorial', 'gallery', 'compact', 'shelf'].includes(saved) ? saved : 'editorial';
+    } catch {
+      return 'editorial';
+    }
+  });
+  const [metaMap, setMetaMap] = useState(() => readLibraryMeta());
+  const [manualOrder, setManualOrder] = useState(() => readShelfOrder());
+  const [dragId, setDragId] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
+  const [detailBook, setDetailBook] = useState(null);
+  const [metaFilter, setMetaFilter] = useState('all');
+  useEffect(() => {
+    try {
+      localStorage.setItem('folio:shelf-view', viewMode);
+    } catch {
+      /* 隐私模式下写不了，忽略 */
+    }
+  }, [viewMode]);
   useEffect(() => {
     try {
       localStorage.setItem('folio:shelf-sort', sort);
@@ -424,6 +488,10 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
   );
   const visibleBooks = useMemo(() => {
     const list = matchedBooks.filter((b) => {
+      const meta = libraryMetaFor(metaMap, b.id);
+      if (metaFilter === 'favorite' && !meta.favorite) return false;
+      if (metaFilter === 'archived' && !meta.archived) return false;
+      if (metaFilter === 'active' && meta.archived) return false;
       if (status === 'all') return true;
       const pct = percentOf(b);
       if (status === 'finished') return pct >= 99.5;
@@ -431,12 +499,54 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
       return pct <= 0;
     });
     const byRecent = (book) => progress[book.id]?.updatedAt || book.addedAt;
+    if (sort === 'manual') {
+      const rank = new Map(manualOrder.map((id, index) => [id, index]));
+      return [...list].sort(
+        (a, b) =>
+          (rank.has(a.id) ? rank.get(a.id) : Number.MAX_SAFE_INTEGER) -
+            (rank.has(b.id) ? rank.get(b.id) : Number.MAX_SAFE_INTEGER) ||
+          byRecent(b) - byRecent(a)
+      );
+    }
     if (sort === 'recent') return [...list].sort((a, b) => byRecent(b) - byRecent(a));
     if (sort === 'added') return [...list].sort((a, b) => b.addedAt - a.addedAt);
     if (sort === 'progress') return [...list].sort((a, b) => percentOf(b) - percentOf(a));
     if (sort === 'author') return [...list].sort((a, b) => String(a.author || '').localeCompare(String(b.author || ''), 'zh-Hans-CN'));
     return [...list].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
-  }, [matchedBooks, status, sort, progress, percentOf]);
+  }, [matchedBooks, status, sort, progress, percentOf, metaMap, metaFilter, manualOrder]);
+
+  const reorderBooks = useCallback(
+    (sourceId, targetId) => {
+      if (!sourceId || !targetId || sourceId === targetId) return;
+      const ids = visibleBooks.map((book) => book.id);
+      const from = ids.indexOf(sourceId);
+      const to = ids.indexOf(targetId);
+      if (from < 0 || to < 0) return;
+      ids.splice(to, 0, ...ids.splice(from, 1));
+      const rest = books.map((book) => book.id).filter((id) => !ids.includes(id));
+      setManualOrder(writeShelfOrder([...ids, ...rest]));
+      setSort('manual');
+    },
+    [books, visibleBooks]
+  );
+
+  const toggleFavorite = useCallback((id) => {
+    setMetaMap((prev) => {
+      const current = libraryMetaFor(prev, id);
+      return writeLibraryMeta(id, { favorite: !current.favorite });
+    });
+  }, []);
+  const toggleArchive = useCallback((id) => {
+    setMetaMap((prev) => {
+      const current = libraryMetaFor(prev, id);
+      return writeLibraryMeta(id, { archived: !current.archived });
+    });
+  }, []);
+  const changeTags = useCallback((id, value) => {
+    const tags = String(value || '').split(/[,，]/).map((tag) => tag.trim()).filter(Boolean).slice(0, 8);
+    setMetaMap(writeLibraryMeta(id, { tags }));
+  }, []);
+  const insights = useMemo(() => buildReadingInsights(books, progress), [books, progress]);
 
   /* ---------------- 多选（页面内局部状态，同安卓端约定不写盘） ---------------- */
 
@@ -733,6 +843,8 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
           )}
         </AnimatePresence>
 
+        {books.length > 0 && <ReadingInsights insights={insights} />}
+
         <div className="shelf-section-head">
           <h1 className="shelf-title">
             我的书架
@@ -745,6 +857,23 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
 
         {books.length > 0 && (
           <div className="shelf-toolbar">
+          <div className="shelf-categories" aria-label="书籍分类">
+            {[
+              { value: 'all', label: '全部' },
+              { value: 'favorite', label: '收藏' },
+              { value: 'active', label: '在架' },
+              { value: 'archived', label: '归档' },
+            ].map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                className={`shelf-view-btn${metaFilter === item.value ? ' active' : ''}`}
+                onClick={() => setMetaFilter(item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
           <div className="shelf-filters" role="tablist" aria-label="按阅读状态筛选">
             {statusOptions.map((option) => (
               <button
@@ -769,6 +898,24 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
           >
             {density === 'compact' ? '宽松视图' : '紧凑视图'}
           </button>
+          <div className="shelf-view-switch" role="group" aria-label="书架视图">
+            {[
+              { value: 'editorial', label: '编辑' },
+              { value: 'gallery', label: '画廊' },
+              { value: 'compact', label: '紧凑' },
+              { value: 'shelf', label: '书架' },
+            ].map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                className={`shelf-view-btn${viewMode === item.value ? ' active' : ''}`}
+                onClick={() => setViewMode(item.value)}
+                aria-pressed={viewMode === item.value}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
           </div>
         )}
 
@@ -824,7 +971,7 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
           </div>
         ) : (
           <motion.div
-            className={`book-grid${density === 'compact' ? ' compact' : ''}`}
+            className={`book-grid view-${viewMode}${density === 'compact' ? ' compact' : ''}`}
             variants={containerVariants}
             initial="hidden"
             animate="show"
@@ -847,6 +994,29 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
                   onSend={sendToDevice}
                   canSend={canSendToDevice(book)}
                   onCache={openCacheDialog}
+                  favorite={libraryMetaFor(metaMap, book.id).favorite}
+                  archived={libraryMetaFor(metaMap, book.id).archived}
+                  onDetail={setDetailBook}
+                  dragging={dragId === book.id}
+                  dragOver={dragOverId === book.id}
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = 'move';
+                    setDragId(book.id);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragId && dragId !== book.id) setDragOverId(book.id);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    reorderBooks(dragId, book.id);
+                    setDragId(null);
+                    setDragOverId(null);
+                  }}
+                  onDragEnd={() => {
+                    setDragId(null);
+                    setDragOverId(null);
+                  }}
                 />
               ))}
             </AnimatePresence>
@@ -913,6 +1083,7 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
                 { value: 'progress', label: '进度' },
                 { value: 'author', label: '作者' },
                 { value: 'name', label: '书名' },
+                { value: 'manual', label: '自定义' },
               ]}
               value={sort}
               onChange={setSort}
@@ -1014,6 +1185,20 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
       <SourcePanel open={sourceOpen} onClose={() => setSourceOpen(false)} />
 
       <LogPanel open={logOpen} onClose={() => setLogOpen(false)} />
+
+      <BookDetail
+        key={detailBook?.id || 'closed'}
+        book={detailBook}
+        percent={detailBook ? percentOf(detailBook) : 0}
+        meta={libraryMetaFor(metaMap, detailBook?.id)}
+        totalSeconds={detailBook ? progress[detailBook.id]?.totalSeconds || 0 : 0}
+        onClose={() => setDetailBook(null)}
+        onOpen={onOpenBook}
+        onToggleFavorite={toggleFavorite}
+        onToggleArchive={toggleArchive}
+        onChangeTags={changeTags}
+        onDelete={setPendingDelete}
+      />
 
       <AnimatePresence>
         {cacheBook && (

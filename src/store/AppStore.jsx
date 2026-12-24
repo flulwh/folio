@@ -9,6 +9,7 @@ import React, {
 import { create } from 'zustand';
 import { friendlyError } from '../utils/friendly.js';
 import { BUILTIN_THEMES, normalizeTheme } from '../themes.js';
+import { recordReadingTime } from '../utils/insights.js';
 import { useFontLoader } from '../hooks/useFontLoader.js';
 
 /* ------------------------------------------------------------------ */
@@ -1248,6 +1249,11 @@ export function AppProvider({ children }) {
     }));
   }, []);
 
+  /** Accumulate visible reading time without moving the last-read timestamp. */
+  const saveReadingTime = useCallback((bookId, seconds) => {
+    setProgress((prev) => recordReadingTime(prev, bookId, seconds));
+  }, []);
+
   /** 整本替换某本书的痕迹列表；传空数组即清空。 */
   const saveBookMarks = useCallback((bookId, list) => {
     if (!bookId) return;
@@ -1383,6 +1389,7 @@ export function AppProvider({ children }) {
       restoreBook,
       updateBook,
       saveProgress,
+      saveReadingTime,
       saveBookMarks,
       patchSettings,
       resetSettings,
@@ -1472,6 +1479,7 @@ export function AppProvider({ children }) {
       restoreBook,
       updateBook,
       saveProgress,
+      saveReadingTime,
       saveBookMarks,
       patchSettings,
       resetSettings,

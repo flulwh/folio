@@ -6,6 +6,7 @@
  */
 import {
   ArrowLeft,
+  Archive,
   Bell,
   BookOpen,
   Bookmark,
@@ -17,6 +18,8 @@ import {
   FileText,
   Folder,
   Highlighter,
+  Heart,
+  Info,
   LayoutGrid,
   Library,
   List,
@@ -24,6 +27,9 @@ import {
   Pause,
   Play,
   Plus,
+  Columns3,
+  Tag,
+  Clock,
   RefreshCw,
   Search,
   Settings,
@@ -147,4 +153,28 @@ export function IconBooks({ size = 20, ...rest }) {
 
 export function IconFolder({ size = 20, ...rest }) {
   return <Folder size={size} {...base} {...rest} />;
+}
+
+export function IconHeart({ size = 18, ...rest }) {
+  return <Heart size={size} {...base} {...rest} />;
+}
+
+export function IconArchive({ size = 18, ...rest }) {
+  return <Archive size={size} {...base} {...rest} />;
+}
+
+export function IconColumns({ size = 18, ...rest }) {
+  return <Columns3 size={size} {...base} {...rest} />;
+}
+
+export function IconTag({ size = 18, ...rest }) {
+  return <Tag size={size} {...base} {...rest} />;
+}
+
+export function IconClock({ size = 18, ...rest }) {
+  return <Clock size={size} {...base} {...rest} />;
+}
+
+export function IconInfo({ size = 18, ...rest }) {
+  return <Info size={size} {...base} {...rest} />;
 }
