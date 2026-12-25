@@ -1,0 +1,77 @@
+import { cleanSourceName } from '../utils/text.js';
+import { formatPercent } from '../utils/format.js';
+import { IconCheck, IconCloud, IconHeart } from './Icons.jsx';
+
+function hashHue(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i += 1) h = (h * 31 + name.charCodeAt(i)) % 360;
+  return h;
+}
+
+const COVER_PALETTES = [
+  { a: [231, 36, 80], b: [232, 30, 63], ink: [232, 38, 18] },
+  { a: [216, 18, 82], b: [217, 15, 65], ink: [217, 22, 17] },
+  { a: [158, 28, 78], b: [160, 24, 59], ink: [160, 32, 17] },
+  { a: [345, 36, 84], b: [344, 30, 67], ink: [344, 36, 23] },
+  { a: [36, 48, 81], b: [30, 42, 65], ink: [28, 44, 19] },
+  { a: [268, 30, 82], b: [272, 26, 65], ink: [270, 32, 19] },
+];
+
+export function coverStyle(book) {
+  const seed = book.hue ?? hashHue(book.name || 'book');
+  const p = COVER_PALETTES[seed % COVER_PALETTES.length];
+  return {
+    '--cover-a': `hsl(${p.a[0]} ${p.a[1]}% ${p.a[2]}%)`,
+    '--cover-b': `hsl(${p.b[0]} ${p.b[1]}% ${p.b[2]}%)`,
+    '--cover-ink': `hsl(${p.ink[0]} ${p.ink[1]}% ${p.ink[2]}%)`,
+  };
+}
+
+export default function BookCover({ book, coverSrc, percent, finished, selecting, selected, favorite, archived, onOpen }) {
+  return (
+    <button
+      className={`book-cover${coverSrc ? ' has-art' : ''}`}
+      style={coverStyle(book)}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen(book);
+      }}
+    >
+      <span className="cover-spine" />
+      {coverSrc && (
+        <span className="cover-art">
+          <img
+            src={coverSrc}
+            alt=""
+            loading="lazy"
+            draggable={false}
+            onError={(e) => {
+              e.currentTarget.parentElement?.classList.remove('ready');
+            }}
+          />
+        </span>
+      )}
+      <span className="cover-frame" />
+      <span className="cover-title">{book.name}</span>
+      <span className="cover-shine" />
+      {selecting && selected && (
+        <span className="cover-check" role="img" aria-label="已选中">
+          <IconCheck size={13} />
+        </span>
+      )}
+      {book.kind === 'cloud' && (
+        <span className="cover-cloud" title={`来自书源：${cleanSourceName(book.sourceName)}`}>
+          <IconCloud size={12} />
+          书源
+        </span>
+      )}
+      {percent > 0 && (
+        <span className={`cover-badge${finished ? ' finished' : ''}`}>
+          {finished ? '已读完' : formatPercent(percent)}
+        </span>
+      )}
+      {favorite && <span className="cover-favorite" title="已收藏"><IconHeart size={12} /></span>}
+      {archived && <span className="cover-archived">已归档</span>}
+    </button>
+  );
+}

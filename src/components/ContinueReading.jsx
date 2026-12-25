@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { formatDate, formatPercent } from '../utils/format.js';
 import { useMotionKit } from '../design/motion.js';
-import { coverStyle } from './BookCard.jsx';
+import { coverStyle } from './BookCover.jsx';
 
 /** 首页焦点：继续阅读。把主次关系、进度与章节提示收在一处，便于复用与单测。 */
 export default function ContinueReading({ book, percent, chapter, coverSrc, updatedAt, onOpen }) {
