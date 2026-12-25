@@ -26,7 +26,7 @@ const COVER_PALETTES = [
   { a: [268, 30, 82], b: [272, 26, 65], ink: [270, 32, 19] }, // violet
 ];
 
-function coverStyle(book) {
+export function coverStyle(book) {
   const seed = book.hue ?? hashHue(book.name || 'book');
   const p = COVER_PALETTES[seed % COVER_PALETTES.length];
   return {

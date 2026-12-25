@@ -466,3 +466,40 @@
   .shelf-dock .dock-inner .search { flex: 1 1 100%; width: 100%; }
   .shelf-dock .dock-inner .segmented { max-width: 100%; overflow-x: auto; }
 }
+
+/* 书架视图切换与封面触感：所有视图共用同一组缓动和光影语言。 */
+.book-grid { animation: shelf-view-in var(--dur-slow) var(--ease-out) both; }
+@keyframes shelf-view-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.book-card .book-cover { position: relative; overflow: hidden; }
+.book-card .cover-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 28%, color-mix(in srgb, var(--on-art) 28%, transparent) 48%, transparent 68%);
+  opacity: 0;
+  transform: translateX(-18%);
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-slow) var(--ease-out);
+}
+.book-card:hover .cover-shine { opacity: 1; transform: translateX(18%); }
+.book-card .book-progress span { transition: width var(--dur-slow) var(--ease-out); }
+.book-card .book-actions { transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-spring); }
+.book-card:hover .book-actions { transform: translateY(-1px); }
+
+.shelf[data-view='shelf'] .book-card { min-height: 112px; }
+.shelf[data-view='shelf'] .book-name { font-family: var(--font-display); font-size: var(--fs-title); }
+.shelf[data-view='shelf'] .book-progress { height: 4px; }
+
+@media (max-width: 640px) {
+  .shelf-section-head { flex-wrap: wrap; gap: var(--sp-2); }
+  .shelf-toolbar { align-items: center; }
+  .shelf-categories, .shelf-filters { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .shelf-categories::-webkit-scrollbar, .shelf-filters::-webkit-scrollbar { display: none; }
+  .shelf-density { display: none; }
+  .book-grid.view-shelf .book-card { grid-template-columns: 58px minmax(0, 1fr); }
+  .book-grid.view-shelf .book-cover { width: 58px; }
+  .book-grid.view-shelf .book-progress { grid-column: 1 / -1; }
+}

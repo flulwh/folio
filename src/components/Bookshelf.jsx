@@ -1,8 +1,7 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { LiquidGlass } from '@vepando/liquid-glass-react';
 import { useMotionKit } from '../design/motion.js';
-import { cleanSourceName } from '../utils/text.js';
 import { useAppActions, useBooks, useDevices, useProgress, useSources, dataApi } from '../store/AppStore.jsx';
 import SourcePanel from './SourcePanel.jsx';
 import LogPanel from './LogPanel.jsx';
@@ -20,20 +19,17 @@ import {
 } from '../utils/insights.js';
 import ReadingInsights from './ReadingInsights.jsx';
 import BookDetail from './BookDetail.jsx';
+import ContinueReading from './ContinueReading.jsx';
 import { useCachedCover, useCoverReadyTick, usePrimeShelfCovers } from '../hooks/useCachedCover.js';
 import { useNotices } from '../hooks/useNotices.js';
-import { ContextMenuArea } from '../ui/Menu.jsx';
 import {
   IconBell,
   IconBook,
-  IconCheck,
   IconCloud,
   IconCommand,
   IconDatabase,
   IconShare,
   IconGrid,
-  IconHeart,
-  IconInfo,
   IconPlus,
   IconSearch,
   IconSettings,
@@ -547,7 +543,7 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
     : 0;
 
   return (
-    <div className="shelf">
+    <div className="shelf" data-view={viewMode}>
       <motion.header
         className="shelf-topbar"
         initial={{ opacity: 0, y: -14 }}
@@ -590,59 +586,14 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
       <div className="shelf-body">
         <AnimatePresence>
           {lastReading && (
-            <motion.section
-              className="continue-card glass-card"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0, transition: { ...kit.spring.card, delay: 0.04 } }}
-              exit={{ opacity: 0, y: -8, transition: { duration: kit.dur.fast, ease: kit.ease } }}
-              onClick={() => onOpenBook?.(lastReading)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => e.key === 'Enter' && onOpenBook?.(lastReading)}
-              style={{
-                ...coverStyle(lastReading),
-                ...(continueCoverSrc ? { '--hero-cover': `url("${continueCoverSrc}")` } : {}),
-              }}
-            >
-              <span className="continue-watermark" aria-hidden="true">
-                {lastReading.name.slice(0, 1)}
-              </span>
-              <div className={`continue-cover${continueCoverSrc ? ' has-art' : ''}`}>
-                {continueCoverSrc && (
-                  <span className="cover-art">
-                    <img src={continueCoverSrc} alt="" draggable={false} />
-                  </span>
-                )}
-                <span className="continue-cover-glow" />
-                <span className="continue-cover-title">{lastReading.name}</span>
-              </div>
-              <div className="continue-info">
-                <span className="continue-eyebrow">继续阅读</span>
-                <h2 className="continue-title">{lastReading.name}</h2>
-                <div className="continue-progress">
-                  <div className="continue-bar">
-                    <motion.span
-                      initial={{ width: 0 }}
-                      animate={{ width: `${lastPercent}%` }}
-                      transition={{ duration: 0.72, delay: 0.18, ease: kit.ease }}
-                    />
-                  </div>
-                  <span className="continue-percent">{formatPercent(lastPercent)}</span>
-                </div>
-                <span className="continue-hint">
-                  {lastChapter ? (
-                    <>
-                      <span className="continue-chapter" title={lastChapter}>
-                        读到 {lastChapter}
-                      </span>
-                      <span className="dot">·</span>
-                    </>
-                  ) : null}
-                  上次阅读 {formatDate(progress[lastReading.id]?.updatedAt)}
-                  <span className="continue-cta">接着读 →</span>
-                </span>
-              </div>
-            </motion.section>
+            <ContinueReading
+              book={lastReading}
+              percent={lastPercent}
+              chapter={lastChapter}
+              coverSrc={continueCoverSrc}
+              updatedAt={progress[lastReading.id]?.updatedAt}
+              onOpen={onOpenBook}
+            />
           )}
         </AnimatePresence>
 

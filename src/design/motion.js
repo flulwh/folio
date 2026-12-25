@@ -23,6 +23,7 @@ const A_DUR = { instant: 0.12, fast: 0.18, base: 0.24, slow: 0.32, page: 0.36 };
 const A_SPRING = {
   panel: { type: 'spring', stiffness: 320, damping: 34, mass: 0.92 },
   card: { type: 'spring', stiffness: 280, damping: 25, mass: 0.9 },
+  surface: { type: 'spring', stiffness: 300, damping: 30, mass: 0.9 },
   modal: { type: 'spring', stiffness: 400, damping: 28, mass: 0.85 },
   toast: { type: 'spring', stiffness: 460, damping: 26, mass: 0.8 },
   /* 分段控件的拇指：短距离、要跟手，刚度比面板高一档 */
