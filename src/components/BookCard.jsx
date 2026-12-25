@@ -1,5 +1,6 @@
 import React, { memo } from 'react';
 import { motion } from 'motion/react';
+import { useMotionKit } from '../design/motion.js';
 import { cleanSourceName } from '../utils/text.js';
 import { formatDate } from '../utils/format.js';
 import { useCachedCover } from '../hooks/useCachedCover.js';
@@ -38,6 +39,7 @@ export const BookCard = memo(function BookCard({
   const finished = percentValue >= 99.5;
   const coverTickValue = coverTick; // 批量封面就绪后重新求一次地址
   const coverSrc = useCachedCover(book, coverTickValue);
+  const kit = useMotionKit();
 
   const menuItems = [];
   menuItems.push({ key: 'detail', label: '书籍详情', onSelect: () => onDetail(book) });
@@ -54,6 +56,10 @@ export const BookCard = memo(function BookCard({
         }${dragOver ? ' is-drag-over' : ''}`}
         variants={variants}
         custom={index}
+        layout
+        transition={kit.folio.layout}
+        whileHover={selecting ? undefined : { y: -3 }}
+        whileTap={selecting ? undefined : { scale: 0.985 }}
         onClick={() => (selecting ? onToggle(book.id) : onOpen(book))}
         data-selectable={selecting ? 'true' : undefined}
         draggable={!selecting}

@@ -32,6 +32,41 @@ const A_SPRING = {
 
 const aLeave = (duration) => ({ duration, ease: A_EASE });
 
+
+/* ------------------------------------------------------------------------
+   FOLIO 2.0 — unified motion primitives.
+   Every new animation in the app must come from this block so timing,
+   easing and spring physics stay consistent across screens.
+   ------------------------------------------------------------------------ */
+const FOLIO = {
+  /* Book expand / shared-element transition into detail or reader. */
+  expand: {
+    type: 'spring', stiffness: 260, damping: 30, mass: 0.9,
+  },
+  /* Shelf layout switch / drag reorder: elements glide to their new slot. */
+  layout: { type: 'spring', stiffness: 340, damping: 32, mass: 0.85 },
+  /* Morphing panels and popovers: fast, quiet, no overshoot. */
+  morph: { type: 'spring', stiffness: 420, damping: 36, mass: 0.75 },
+  /* Magnetic / press feedback on buttons and nav items. */
+  magnetic: { x: { type: 'spring', stiffness: 520, damping: 24, mass: 0.5 } },
+  press: { scale: { type: 'spring', stiffness: 600, damping: 26, mass: 0.5 } },
+  /* Scroll-driven reveal and parallax (used with whileInView / useScroll). */
+  reveal: {
+    hidden: { opacity: 0, y: 18 }
+  },
+  revealShow: { opacity: 1, y: 0, transition: { duration: 0.5, ease: A_EASE } },
+  parallaxDistance: 42,
+  /* Reading progress sweep — linear, never springs (would overshoot 100%). */
+  progress: { duration: 0.24, ease: 'linear' },
+  /* Drag lift — small, tactile, never floats far away. */
+  dragLift: { scale: 1.035, boxShadow: '0 18px 40px -22px rgba(15,23,42,.38)' },
+  /* Stagger groups with a visible but restrained cascade. */
+  cascade: (step = 0.045, delay = 0.05) => ({
+    hidden: {},
+    show: { transition: { staggerChildren: step, delayChildren: delay } },
+  }),
+};
+
 const APPLE = {
   id: 'apple',
   page: {
@@ -80,6 +115,7 @@ const APPLE = {
     show: { opacity: 1, y: 0, scale: 1, transition: A_SPRING.card },
   },
   spring: A_SPRING,
+  folio: FOLIO,
   dur: A_DUR,
   ease: A_EASE,
   /* 阅读器上下工具栏：Apple 风格里最"窗口化"的一处。 */
@@ -90,6 +126,8 @@ const APPLE = {
     exit: { opacity: 0, x: dir * -12, transition: { duration: 0.18, ease: A_EASE_SOFT } },
   }),
 };
+
+
 
 export const MOTION_KITS = { apple: APPLE };
 

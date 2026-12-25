@@ -1,13 +1,21 @@
 import { useState } from 'react';
+import { motion } from 'motion/react';
+import { useMotionKit } from '../design/motion.js';
 import { Modal } from '../ui/Dialog.jsx';
 import { IconArchive, IconHeart, IconTag, IconTrash, IconBook } from './Icons.jsx';
 import { formatDate, formatReadingDuration, formatPercent } from '../utils/format.js';
 
 export default function BookDetail({ book, percent, meta, totalSeconds, onClose, onOpen, onToggleFavorite, onToggleArchive, onChangeTags, onDelete }) {
   const [draft, setDraft] = useState(() => (meta.tags || []).join(', '));
+  const kit = useMotionKit();
   if (!book) return null;
   return (
     <Modal open={Boolean(book)} onOpenChange={(open) => !open && onClose()} className="modal editorial-detail-modal" ariaLabel="书籍详情">
+      <motion.div
+        initial={{ opacity: 0, y: 14, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={kit.folio.expand}
+      >
       <div className="detail-kicker">Book Details</div>
       <h3>{book.name}</h3>
       <p className="detail-meta">{book.author || (book.kind === 'cloud' ? '来自书源' : '本地书籍')} · 添加于 {formatDate(book.addedAt)}</p>
@@ -37,6 +45,7 @@ export default function BookDetail({ book, percent, meta, totalSeconds, onClose,
         <button type="button" className="btn ghost danger" onClick={() => { onClose(); onDelete(book); }}><IconTrash size={15} /> 从书架移除</button>
         <button type="button" className="btn ghost" onClick={onClose}>关闭</button>
       </div>
+      </motion.div>
     </Modal>
   );
 }

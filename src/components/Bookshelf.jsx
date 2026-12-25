@@ -40,6 +40,9 @@ import {
 } from './Icons.jsx';
 
 export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, onOpenNotices, onOpenCommand }) {
+  /* Folio 2.0: the primary nav is now the spatial shell rail. The old floating
+     dock is an embedded library toolbar here; tool panels stay on the shelf so
+     their state survives view switches. */
   const kit = useMotionKit();
   // 级联节奏：苹果 18ms 紧凑，一列列亮起来刚好能看清
   const containerVariants = useMemo(() => {
@@ -783,11 +786,8 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
 
       <motion.div
         className="shelf-dock"
-        initial={{ opacity: 0, y: 26 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ ...kit.spring.panel, delay: 0.15 }}
       >
-        <LiquidGlass className="dock-glass" radius={999}>
+        <div className="dock-glass">
           {selecting ? (
             <div className="dock-inner select-inner">
               <button
@@ -910,9 +910,9 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
             >
              <IconSettings size={16} />
            </button>
-         </div>
+        </div>
           )}
-       </LiquidGlass>
+        </div>
       </motion.div>
 
       <AnimatePresence>

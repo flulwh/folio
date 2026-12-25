@@ -442,6 +442,8 @@ const api = {
 
 export const DEFAULT_SETTINGS = {
   theme: 'paper', // 内置主题 id，或 customThemes 里的自定义主题 id
+  // 阅读环境独立于应用主题：纯白 / 浅灰 / 暖纸 / 深墨，只影响阅读器与它的面板
+  readingEnvironment: 'warm',
   customThemes: [], // 用户自定义主题（{id,label,tone,tokens}）
   fontSize: 18,
   lineHeight: 1.85,

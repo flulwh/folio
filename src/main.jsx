@@ -18,6 +18,8 @@ import './ui/primitives.css';
 /* 液态玻璃材质层：全站最后一张样式表。它要改的是「玻璃的折射、边缘高光与浮动栏」，
    放在所有结构层之后才能用同级选择器覆盖，不必动用 !important。 */
 import './design/glass.css';
+/* Folio 2.0 的空间框架与编辑风视图（最后加载，覆盖旧书架/玻璃层的排布） */
+import './design/shell.css';
 
 /* 截图/回归用的确定性开关：?static=1 让 Motion 的补间一律瞬时完成。
    没有它，headless 下 AnimatePresence mode="wait" 的退场动画可能永远不结束，

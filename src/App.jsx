@@ -3,6 +3,10 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useMotionKit } from './design/motion.js';
 import { useAppActions, useBooks, useLoaded, useSettings, useThemeState } from './store/AppStore.jsx';
 import Bookshelf from './components/Bookshelf.jsx';
+import AppShell from './components/AppShell.jsx';
+import HomeView from './components/HomeView.jsx';
+import { CollectionsView, HighlightsView, InsightsView, ReadingView } from './components/WorkspaceViews.jsx';
+import { useNotices } from './hooks/useNotices.js';
 import Reader from './components/Reader.jsx';
 import ShortcutHelp from './components/ShortcutHelp.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
@@ -60,7 +64,10 @@ export default function App() {
   const loaded = useLoaded();
   const { notify, readBookText, addBookFromPicker } = useAppActions();
   const [activeBookId, setActiveBookId] = useState(null);
-  const [view, setView] = useState('shelf');
+  const [view, setView] = useState('home');
+  const [shellCollapsed, setShellCollapsed] = useState(false);
+  const { notices, seen } = useNotices();
+  const hasUnreadNotices = useMemo(() => notices.some((item) => !seen.includes(item.id)), [notices, seen]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [texts, setTexts] = useState({});
@@ -141,7 +148,7 @@ export default function App() {
   // 切换边框要重建窗口（titleBarStyle 不能热改），重建会丢掉渲染层内存里的
   // 界面状态。所以切换时把「当前在看哪本书、停在哪个页面」一起交给主进程，
   // 新窗口起来后再取回来还原。
-  const uiStateRef = useRef({ view: 'shelf', activeBookId: null });
+  const uiStateRef = useRef({ view: 'home', activeBookId: null });
   const settingsRef = useRef(settings);
   useEffect(() => {
     uiStateRef.current = { view, activeBookId };
@@ -186,13 +193,11 @@ export default function App() {
     Promise.resolve(api.windowGetUiState())
       .then((state) => {
         if (cancelled || !state) return;
-        if (
-          state.view === 'market' ||
-          state.view === 'settings' ||
-          state.view === 'notices' ||
-          state.view === 'shelf'
-        ) {
+        const shellViews = ['home', 'library', 'collections', 'reading', 'highlights', 'insights', 'settings', 'market', 'notices'];
+        if (shellViews.includes(state.view)) {
           setView(state.view);
+        } else if (state.view === 'shelf') {
+          setView('library');
         }
         if (typeof state.activeBookId === 'string' && state.activeBookId) {
           setActiveBookId(state.activeBookId);
@@ -303,67 +308,64 @@ export default function App() {
               </Suspense>
             )}
           </motion.div>
-        ) : view === 'market' ? (
-          <motion.div
-            key="market"
-            className="view"
-            variants={kit.page}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-          >
-            <Suspense fallback={<LazyFallback />}>
-              <BookMarket
-                onClose={() => setView('shelf')}
-                onOpenBook={(book) => setActiveBookId(book.id)}
-              />
-            </Suspense>
-          </motion.div>
-        ) : view === 'settings' ? (
-          <motion.div
-            key="settings"
-            className="view"
-            variants={kit.page}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-          >
-            <Suspense fallback={<LazyFallback />}>
-              <SettingsPage
-                onClose={() => setView('shelf')}
-                onOpenNotices={() => setView('notices')}
-              />
-            </Suspense>
-          </motion.div>
-        ) : view === 'notices' ? (
-          <motion.div
-            key="notices"
-            className="view"
-            variants={kit.page}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-          >
-            <Suspense fallback={<LazyFallback />}>
-              <NoticePage onClose={() => setView('shelf')} />
-            </Suspense>
-          </motion.div>
         ) : (
           <motion.div
-            key="shelf"
+            key="shell"
             className="view"
             variants={kit.page}
             initial="initial"
             animate="animate"
             exit="exit"
           >
-            <Bookshelf
-              onOpenBook={openBook}
-              onOpenMarket={() => setView('market')}
-              onOpenSettings={() => setView('settings')}
-              onOpenNotices={() => setView('notices')}
+            <AppShell
+              view={view}
+              onNavigate={navigateFromPalette}
+              onImport={importFromPalette}
               onOpenCommand={() => setCommandOpen(true)}
-            />
+              onOpenNotices={() => setView('notices')}
+              hasUnreadNotices={hasUnreadNotices}
+              collapsed={shellCollapsed}
+              onToggleCollapsed={() => setShellCollapsed((v) => !v)}
+            >
+              <Suspense fallback={<LazyFallback />}>
+                {view === 'library' ? (
+                  <Bookshelf
+                    onOpenBook={openBook}
+                    onOpenMarket={() => setView('market')}
+                    onOpenSettings={() => setView('settings')}
+                    onOpenNotices={() => setView('notices')}
+                    onOpenCommand={() => setCommandOpen(true)}
+                  />
+                ) : view === 'collections' ? (
+                  <CollectionsView onNavigate={navigateFromPalette} />
+                ) : view === 'reading' ? (
+                  <ReadingView onOpenBook={openBook} onNavigate={navigateFromPalette} />
+                ) : view === 'highlights' ? (
+                  <HighlightsView onOpenBook={openBook} />
+                ) : view === 'insights' ? (
+                  <InsightsView />
+                ) : view === 'settings' ? (
+                  <SettingsPage
+                    onClose={() => setView('home')}
+                    onOpenNotices={() => setView('notices')}
+                  />
+                ) : view === 'market' ? (
+                  <BookMarket
+                    onClose={() => setView('library')}
+                    onOpenBook={(book) => setActiveBookId(book.id)}
+                  />
+                ) : view === 'notices' ? (
+                  <NoticePage onClose={() => setView('home')} />
+                ) : (
+                  <HomeView
+                    onOpenBook={openBook}
+                    onNavigate={navigateFromPalette}
+                    onImport={importFromPalette}
+                    onOpenDetail={openBook}
+                  />
+                )}
+              </Suspense>
+            </AppShell>
           </motion.div>
         )}
       </AnimatePresence>

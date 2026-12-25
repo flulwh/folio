@@ -11,7 +11,7 @@ export const COMMAND_GROUPS = {
 };
 
 const NAV_ITEMS = [
-  { id: 'nav:shelf', icon: 'shelf', label: '回到书架', hint: '我的书架', view: 'shelf', keywords: '书架 home shelf' },
+  { id: 'nav:shelf', icon: 'shelf', label: '回到书架', hint: '我的书架', view: 'library', keywords: '书架 书库 home shelf library' },
   { id: 'nav:market', icon: 'market', label: '打开书籍市场', hint: '搜书与书源', view: 'market', keywords: '市场 书城 搜书 market store' },
   { id: 'nav:settings', icon: 'settings', label: '打开设置', hint: '外观与阅读偏好', view: 'settings', keywords: '设置 偏好 主题 settings' },
   { id: 'nav:notices', icon: 'notices', label: '查看公告', hint: '版本更新与通知', view: 'notices', keywords: '公告 通知 notices' },
