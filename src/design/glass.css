@@ -578,10 +578,11 @@
 .cover-generated.variant-2 { align-items: center; text-align: center; }
 .cover-generated.variant-2 .cover-generated-top { width: 100%; }
 .cover-generated.variant-2 .cover-generated-rule { margin-left: auto; margin-right: auto; }
+.topbar-status { display: inline-flex; align-items: center; gap: 6px; color: var(--text-soft); }
+.topbar-status-dot { width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 @container (max-width: 96px) {
   .cover-generated { padding: 8px 8px 10px; }
   .cover-generated-top, .cover-generated-author, .cover-generated-rule { display: none; }
   .cover-generated-title { font-size: 9px; }
   .cover-generated.is-long .cover-generated-title { font-size: 8px; }
 }
-

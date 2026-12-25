@@ -538,6 +538,7 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
   const lastPercent = lastReading ? percentOf(lastReading) : 0;
   const lastChapter = (lastReading && progress[lastReading.id]?.chapterTitle) || '';
   const finishedCount = books.filter((b) => percentOf(b) >= 99.5).length;
+  const readingCount = books.filter((b) => percentOf(b) > 0 && percentOf(b) < 99.5).length;
   const averagePercent = books.length
     ? Math.round(books.reduce((sum, b) => sum + percentOf(b), 0) / books.length)
     : 0;
@@ -576,6 +577,8 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
           </div>
         ) : (
           <div className="shelf-topbar-meta">
+            <span className="topbar-status"><span className="topbar-status-dot" />{readingCount ? `正在读 ${readingCount} 本` : '今日未开卷'}</span>
+            <span className="dot">·</span>
             <span>{books.length} 本藏书</span>
             <span className="dot">·</span>
             <span>平均进度 {formatPercent(averagePercent)}</span>
