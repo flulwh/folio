@@ -28,10 +28,15 @@ export function coverStyle(book) {
 }
 
 export default function BookCover({ book, coverSrc, percent, finished, selecting, selected, favorite, archived, onOpen }) {
+  const paletteSeed = Math.abs(book.hue ?? hashHue(book.name || 'book')) % COVER_PALETTES.length;
+  const displayAuthor = (book.author || (book.kind === 'cloud' ? cleanSourceName(book.sourceName) : book.format || '本地藏书')).trim();
+  const edition = book.kind === 'cloud' ? 'CLOUD EDITION' : `FOLIO · ${(book.format || 'LIBRARY').toUpperCase()}`;
+  const titleLength = (book.name || '').length;
   return (
     <button
-      className={`book-cover${coverSrc ? ' has-art' : ''}`}
+      className={`book-cover${coverSrc ? ' has-art' : ' has-generated'}`}
       style={coverStyle(book)}
+      aria-label={`打开《${book.name}》`}
       onClick={(e) => {
         e.stopPropagation();
         onOpen(book);
@@ -52,7 +57,19 @@ export default function BookCover({ book, coverSrc, percent, finished, selecting
         </span>
       )}
       <span className="cover-frame" />
-      <span className="cover-title">{book.name}</span>
+      {coverSrc ? (
+        <span className="cover-title">{book.name}</span>
+      ) : (
+        <span className={`cover-generated variant-${paletteSeed % 3}${titleLength > 12 ? ' is-long' : ''}`}>
+          <span className="cover-generated-top">
+            <span>{edition}</span>
+            <span className="cover-generated-mark">F</span>
+          </span>
+          <span className="cover-generated-rule" aria-hidden="true" />
+          <span className="cover-generated-title">{book.name}</span>
+          <span className="cover-generated-author">{displayAuthor}</span>
+        </span>
+      )}
       <span className="cover-shine" />
       {selecting && selected && (
         <span className="cover-check" role="img" aria-label="已选中">
