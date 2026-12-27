@@ -1,7 +1,11 @@
-@layer base {
 /* ==========================================================================
    Folio 2.0 — spatial shell + editorial views
    Obsidian · Porcelain · Cobalt. One accent, quiet materials, real depth.
+
+   这一张是最后加载的样式表，必须保持「无分层」：旧版 index.css / apple.css
+   同样无分层，而 @layer base 里的规则永远输给无分层规则。把 2.0 外壳放进
+   @layer base 会让旧书架/封面/Toast 样式 reverse override 新排布，造成
+   继续阅读卡片封面撑满整行、角标叠字等错乱。
    ========================================================================== */
 
 /* ---------------------------- app frame --------------------------------- */
@@ -104,6 +108,21 @@
 .folio-nav-label { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .folio-nav-cn { font-size: var(--fs-body); font-weight: 550; white-space: nowrap; }
 .folio-nav-en { color: var(--text-ghost); font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.11em; }
+.folio-tools-title { margin-top: var(--sp-6); }
+.folio-tools { display: flex; flex-direction: column; gap: 2px; }
+.folio-rail-count {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-style: normal;
+  line-height: 15px;
+  text-align: center;
+}
 .folio-rail-foot {
   margin-top: auto;
   padding-top: var(--sp-3);
@@ -126,7 +145,7 @@
   white-space: nowrap;
 }
 .folio-rail-action:hover { background: var(--bg-hover); color: var(--text); }
-.folio-rail-action span { flex: 1; text-align: left; font-size: var(--fs-caption); }
+.folio-rail-action > span:not(.folio-rail-unread) { flex: 1; text-align: left; font-size: var(--fs-caption); }
 .folio-rail-action kbd {
   padding: 2px 5px;
   border: 1px solid var(--line);
@@ -159,8 +178,9 @@
 .folio-shell.is-collapsed .folio-brand-name,
 .folio-shell.is-collapsed .folio-rail-section-title,
 .folio-shell.is-collapsed .folio-nav-label,
-.folio-shell.is-collapsed .folio-rail-action span,
-.folio-shell.is-collapsed .folio-rail-action kbd { display: none; }
+.folio-shell.is-collapsed .folio-rail-action > span:not(.folio-rail-unread),
+.folio-shell.is-collapsed .folio-rail-action kbd,
+.folio-shell.is-collapsed .folio-rail-count { display: none; }
 .folio-shell.is-collapsed .folio-brand,
 .folio-shell.is-collapsed .folio-nav-item,
 .folio-shell.is-collapsed .folio-rail-action { justify-content: center; padding: 0; }
@@ -388,32 +408,39 @@
 .mark-body em { color: var(--text); font-size: var(--fs-caption); font-style: normal; }
 .mark-body small { color: var(--text-ghost); font-family: var(--font-mono); font-size: 9px; }
 
+/* -------------------- 内嵌整页（设置 / 公告中心） ------------------------- */
+/* 旧版 .settings-page 是 position:absolute; inset:0 的整页容器；
+   .folio-content-inner 的 will-change:transform 会成为它的包含块，
+   于是页面被压成「页头 + 50px」的一小条。外壳里改回正常流式布局，
+   由 .folio-content 统一滚动，页头交给外壳顶栏，不再重复显示。 */
+.app:has(.folio-shell) .settings-page {
+  position: static;
+  inset: auto;
+  background: transparent;
+}
+.app:has(.folio-shell) .settings-page-head {
+  display: none;
+}
+.app:has(.folio-shell) .settings-page-body,
+.app:has(.folio-shell) .notice-page-body {
+  min-height: 0;
+}
+.app:has(.folio-shell) .settings-nav {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+}
+.app:has(.folio-shell) .settings-main,
+.app:has(.folio-shell) .notice-page-body {
+  overflow: visible;
+}
+
 /* ---------------------- embedded library toolbar ------------------------- */
 .app:has(.folio-shell) .shelf { padding: 0; }
 .app:has(.folio-shell) .shelf-topbar { padding: 0; }
 .app:has(.folio-shell) .brand-glass,
 .app:has(.folio-shell) .shelf-topbar-meta { display: none; }
 .app:has(.folio-shell) .shelf-body { max-width: none; padding: 0 var(--sp-7) var(--sp-7); }
-.app:has(.folio-shell) .shelf-dock {
-  position: sticky;
-  bottom: var(--sp-4);
-  display: flex;
-  justify-content: center;
-  padding: var(--sp-3) 0 0;
-  pointer-events: none;
-}
-.app:has(.folio-shell) .dock-glass {
-  pointer-events: auto;
-  height: auto;
-  min-height: 48px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--sheet-bg);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(var(--glass-card-blur)) saturate(var(--glass-card-saturate));
-}
-.app:has(.folio-shell) .dock-glass .lg__content { height: auto; }
-.app:has(.folio-shell) .dock-inner { flex-wrap: wrap; justify-content: center; min-height: 48px; padding: var(--sp-2); gap: 4px; }
 
 /* -------------------------------- responsive ----------------------------- */
 @media (max-width: 900px) {
@@ -425,7 +452,7 @@
 }
 @media (max-width: 680px) {
   .folio-shell { grid-template-columns: var(--rail-collapsed) minmax(0, 1fr); }
-  .folio-rail-section-title, .folio-nav-label, .folio-brand-name, .folio-rail-action span, .folio-rail-action kbd { display: none; }
+  .folio-rail-section-title, .folio-nav-label, .folio-brand-name, .folio-rail-action > span:not(.folio-rail-unread), .folio-rail-action kbd, .folio-rail-count { display: none; }
   .folio-brand, .folio-nav-item, .folio-rail-action { justify-content: center; padding: 0; }
   .folio-search-trigger { width: 36px; padding: 0; justify-content: center; }
   .folio-search-trigger span, .folio-search-trigger kbd { display: none; }
@@ -436,51 +463,24 @@
   .app:has(.folio-shell) .shelf-body { padding: 0 var(--sp-4) var(--sp-6); }
 }
 
-}
-
 
 /* ==========================================================================
-   Reader 2.0 — independent visual system with four reading environments.
-   Scoped to .reader so app chrome stays on the shell palette.
+   Reader 2.0 — 阅读器与外壳共用同一套主题令牌。
+   四种「阅读环境」已移除：换主题时正文、顶栏、面板必须一起换，
+   不允许出现「外壳是深空、正文还是暖纸」的割裂。
    No layout-affecting rules: paragraph geometry is measured by Reader.
    ========================================================================== */
 .reader {
-  --r-bg: #f4f1ea;
-  --r-bg-elev: #fbf9f4;
-  --r-text: #26221c;
-  --r-soft: #6b6358;
-  --r-faint: #999186;
-  --r-line: rgba(38, 34, 28, 0.12);
-  --r-accent: #2f5bd0;
-  --r-accent-soft: rgba(47, 91, 208, 0.1);
+  --r-bg: var(--bg);
+  --r-bg-elev: var(--bg-elevated);
+  --r-text: var(--text);
+  --r-soft: var(--text-soft);
+  --r-faint: var(--text-faint);
+  --r-line: var(--line);
+  --r-accent: var(--accent);
+  --r-accent-soft: var(--accent-soft);
   background: var(--r-bg);
   color: var(--r-text);
-}
-.reader[data-env="white"] {
-  --r-bg: #ffffff;
-  --r-bg-elev: #ffffff;
-  --r-text: #15181d;
-  --r-soft: #5b6472;
-  --r-faint: #98a1ae;
-  --r-line: rgba(15, 23, 42, 0.1);
-}
-.reader[data-env="gray"] {
-  --r-bg: #eef0f3;
-  --r-bg-elev: #f7f8fa;
-  --r-text: #202631;
-  --r-soft: #606a79;
-  --r-faint: #939caa;
-  --r-line: rgba(32, 38, 49, 0.1);
-}
-.reader[data-env="dark"] {
-  --r-bg: #0d1117;
-  --r-bg-elev: #171d27;
-  --r-text: #e6ebf2;
-  --r-soft: #9ba8ba;
-  --r-faint: #6e7b8d;
-  --r-line: rgba(226, 232, 240, 0.13);
-  --r-accent: #79a2ff;
-  --r-accent-soft: rgba(121, 162, 255, 0.14);
 }
 .reader .reader-header,
 .reader .reader-bottom,
@@ -531,46 +531,6 @@
 .reader :is(.panel, .ui-popover, .note-dialog) button { color: var(--r-soft); }
 .reader :is(.panel, .ui-popover, .note-dialog) button.active,
 .reader :is(.panel, .ui-popover, .note-dialog) button:hover { color: var(--r-accent); }
-.reader .reader-env-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-2);
-  margin-top: var(--sp-3);
-}
-.reader-env-swatch {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: var(--sp-2);
-  border: 1px solid var(--r-line, var(--line));
-  border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--r-bg-elev, var(--bg-elevated)) 60%, transparent);
-  color: var(--r-soft, var(--text-soft));
-  cursor: pointer;
-  text-align: left;
-  font: inherit;
-  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
-}
-.reader-env-swatch:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--r-accent, var(--accent)) 45%, var(--r-line, var(--line))); }
-.reader-env-swatch:active { transform: translateY(0) scale(0.98); }
-.reader-env-swatch:focus-visible { outline: 2px solid var(--r-accent, var(--accent)); outline-offset: 2px; }
-.reader-env-swatch.active {
-  border-color: var(--r-accent, var(--accent));
-  background: var(--r-accent-soft, var(--accent-soft));
-  color: var(--r-text, var(--text));
-}
-.reader-env-chip {
-  display: block;
-  height: 28px;
-  border-radius: var(--r-xs);
-  border: 1px solid var(--r-line, var(--line));
-}
-.reader-env-swatch[data-env="white"] .reader-env-chip { background: #ffffff; }
-.reader-env-swatch[data-env="gray"] .reader-env-chip { background: #eef0f3; }
-.reader-env-swatch[data-env="warm"] .reader-env-chip { background: #f4f1ea; }
-.reader-env-swatch[data-env="dark"] .reader-env-chip { background: #0d1117; }
-.reader-env-name { font-size: var(--fs-small); font-weight: 600; }
-.reader-env-sub { font-family: var(--font-mono); font-size: var(--fs-micro); color: var(--r-faint, var(--text-faint)); }
 @media (max-width: 680px) {
   .reader .reader-head-right .icon-btn { min-width: 30px; }
 }

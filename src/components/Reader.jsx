@@ -53,13 +53,6 @@ import {
 
 export default function Reader({ book, onClose, cloud = null, resume = true }) {
   const settings = useSettings();
-  // FOLIO 2.0：阅读环境与 App 主题解耦，四种纸面各有独立视觉层级
-  const READING_ENVIRONMENTS = [
-    { id: 'white', label: '纯白', sub: 'Pure White' },
-    { id: 'gray', label: '浅灰', sub: 'Soft Gray' },
-    { id: 'warm', label: '暖纸', sub: 'Warm Paper' },
-    { id: 'dark', label: '深墨', sub: 'Deep Dark' },
-  ];
   const { themes, activeTheme } = useThemeState();
   // 动效只有一套 Apple 沉降曲线
   const kit = motionKitFor();
@@ -763,7 +756,6 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
       className={`reader${uiVisible ? '' : ' zen'}${autoScroll ? ' auto-scrolling' : ''}${
         settings.indent ? '' : ' no-indent'
       }`}
-      data-env={settings.readingEnvironment || 'warm'}
       style={{
         '--reader-font-size': `${settings.fontSize}px`,
         '--reader-line-height': settings.lineHeight,
@@ -834,24 +826,7 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
             }
             className="ui-popover reader-theme-popover"
           >
-            <span className="reader-theme-title">阅读环境</span>
-            <div className="reader-env-grid">
-              {READING_ENVIRONMENTS.map((env) => (
-                <button
-                  key={env.id}
-                  type="button"
-                  data-env={env.id}
-                  className={`reader-env-swatch${(settings.readingEnvironment || 'warm') === env.id ? ' active' : ''}`}
-                  onClick={() => patchSettings({ readingEnvironment: env.id })}
-                  title={env.sub}
-                >
-                  <span className="reader-env-chip" />
-                  <span className="reader-env-name">{env.label}</span>
-                  <span className="reader-env-sub">{env.sub}</span>
-                </button>
-              ))}
-            </div>
-            <span className="reader-theme-title">应用主题</span>
+            <span className="reader-theme-title">主题（同步阅读器）</span>
             <div className="reader-theme-grid">
               {themes.map((theme) => (
                 <button

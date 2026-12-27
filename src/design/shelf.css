@@ -28,8 +28,7 @@
 .shelf-body {
   margin-top: 0;
   margin-bottom: 0;
-  /* 给底部浮动胶囊让位：最后一行书不被盖住 */
-  padding: 0 var(--sp-5) 132px;
+  padding: 0 var(--sp-5) var(--sp-6);
 }
 
 /* -------------------------------- 顶栏 ----------------------------------- */
@@ -109,81 +108,48 @@
   opacity: 0.45;
 }
 
-/* ---------------------------- 底部浮动胶囊 ------------------------------- */
+/* -------------------- 书库内联工具（搜索 / 排序 / 多选） ------------------ */
 
-/* 外壳只负责居中，不画任何东西；玻璃在 .dock-glass 上 */
-.shelf-dock {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: var(--sp-5);
-  display: flex;
-  justify-content: center;
-  padding: 0 var(--sp-4);
-  pointer-events: none;
-  z-index: 30;
-}
-
-.dock-glass {
-  pointer-events: auto;
-  max-width: 100%;
-  height: 52px;
-  --lg-tint: var(--glass-tint-strong);
-  --lg-preset-blur: 26px;
-  --lg-shadow: var(--glass-shadow);
-  --lg-inner-shadow: inset 0 0 0 1px var(--glass-stroke);
-  /* 同品牌胶囊：关掉透明效果时退回主题底色 */
-  --lg-solid: var(--bg-elevated);
-  --lg-solid-contrast: var(--bg-elevated);
-}
-
-.dock-glass .lg__content {
-  height: 100%;
-}
-
-.dock-inner {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
-  height: 100%;
-  padding: 0 var(--sp-2);
-}
-
-.dock-sep {
-  flex: none;
-  width: 1px;
-  height: 20px;
-  margin: 0 var(--sp-1);
-  background: var(--line);
-}
-
-/* 胶囊里的搜索：无边框、无底色，靠一条细内阴影读出可输入 */
-.dock-inner .search {
+.shelf-inline-tools {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  width: 168px;
-  height: 34px;
+  margin-left: auto;
+}
+
+.shelf-select-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+
+.shelf-toolbar .search {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 196px;
+  height: 32px;
   padding: 0 var(--sp-3);
-  border: 1px solid transparent;
-  border-radius: var(--r-pill);
-  background: var(--glass-inset);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
   color: var(--text-faint);
   transition: border-color var(--dur-fast) var(--ease-out),
     background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
-.dock-inner .search:hover {
+.shelf-toolbar .search:hover {
   color: var(--text-soft);
 }
 
-.dock-inner .search:focus-within {
+.shelf-toolbar .search:focus-within {
   border-color: color-mix(in srgb, var(--accent) 46%, transparent);
-  background: color-mix(in srgb, var(--bg-elevated) 60%, transparent);
+  background: var(--bg-elevated);
   color: var(--text);
 }
 
-.dock-inner .search input {
+.shelf-toolbar .search input {
   flex: 1;
   min-width: 0;
   height: 100%;
@@ -196,11 +162,11 @@
   color: var(--text);
 }
 
-.dock-inner .search input:focus {
+.shelf-toolbar .search input:focus {
   outline: none;
 }
 
-.dock-inner .search-clear {
+.shelf-toolbar .search-clear {
   display: grid;
   place-items: center;
   width: 18px;
@@ -212,131 +178,52 @@
   cursor: pointer;
 }
 
-/* 排序：胶囊里的一条滑动药丸 */
-.dock-inner .segmented {
+.shelf-toolbar .segmented {
   position: relative;
   display: flex;
   align-items: center;
   gap: 0;
-  height: 34px;
+  height: 32px;
   padding: 3px;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: var(--glass-inset);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
   box-shadow: none;
 }
 
-.dock-inner .segmented-item {
+.shelf-toolbar .segmented-item {
   position: relative;
   z-index: 1;
-  height: 28px;
+  height: 26px;
   padding: 0 var(--sp-3);
   border: 0;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-sm);
   background: transparent;
   box-shadow: none;
   font-size: var(--fs-caption);
   font-weight: 500;
-  letter-spacing: 0.01em;
   color: var(--text-faint);
   cursor: pointer;
   white-space: nowrap;
   transition: color var(--dur-fast) var(--ease-out);
 }
 
-.dock-inner .segmented-item:hover {
+.shelf-toolbar .segmented-item:hover {
   color: var(--text-soft);
 }
 
-.dock-inner .segmented-item.active {
+.shelf-toolbar .segmented-item.active {
   background: transparent;
   color: var(--text);
 }
 
-.dock-inner .segmented-thumb {
+.shelf-toolbar .segmented-thumb {
   position: absolute;
   top: 3px;
   bottom: 3px;
-  border-radius: var(--r-pill);
-  background: var(--glass-thumb);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.35);
-}
-
-/* 胶囊里的普通按钮 */
-.dock-btn,
-.dock-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--text-soft);
-  font-family: var(--font-sans);
-  font-size: var(--fs-caption);
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-
-.dock-btn:hover,
-.dock-icon-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-
-.dock-btn:active,
-.dock-icon-btn:active {
-  transform: scale(0.96);
-}
-
-.dock-icon-btn {
-  position: relative;
-  width: 34px;
-  padding: 0;
-}
-
-/* 公告入口的未读点：贴着铃铛右上角，用底色描一圈避免糊在图标上 */
-.dock-unread-dot {
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--bg);
-  pointer-events: none;
-}
-
-.dock-btn-primary {
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
-
-.dock-btn-primary:hover {
-  background: var(--accent-ink);
-  color: var(--accent-contrast);
-}
-
-.tool-count {
-  min-width: 17px;
-  height: 17px;
-  padding: 0 5px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  font-weight: 500;
-  line-height: 1;
+  border-radius: var(--r-sm);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-soft);
 }
 
 /* --------------------------- 继续阅读（头条） ---------------------------- */
@@ -804,13 +691,6 @@ html[data-theme] .continue-card {
     padding-right: var(--sp-4);
   }
 
-  .shelf-body {
-    padding-bottom: 128px;
-  }
-
-  .dock-inner .search {
-    width: 132px;
-  }
 }
 
 @media (max-width: 980px) {
@@ -818,23 +698,14 @@ html[data-theme] .continue-card {
     display: none;
   }
 
-  .dock-inner .dock-btn span,
-  .dock-sep {
-    display: none;
-  }
-
-  .dock-inner .dock-btn {
-    width: 34px;
-    padding: 0;
-  }
 }
 
 @media (max-width: 760px) {
-  .dock-inner .search {
-    width: 108px;
+  .shelf-toolbar .search {
+    width: 148px;
   }
 
-  .dock-inner .segmented-item {
+  .shelf-toolbar .segmented-item {
     padding: 0 var(--sp-2);
   }
 
@@ -921,11 +792,7 @@ html[data-theme] .continue-card {
   pointer-events: none;
 }
 
-/* 多选时的胶囊 dock：两颗动作按钮。 */
-.select-inner {
-  gap: var(--sp-2);
-}
-
+/* 多选时的两颗动作按钮（内联在书库工具栏） */
 .select-go {
   display: inline-flex;
   align-items: center;
@@ -962,11 +829,11 @@ html[data-theme] .continue-card {
 }
 
 @media (max-width: 980px) {
-  .select-inner .select-go span {
+  .shelf-select-actions .select-go span {
     display: none;
   }
 
-  .select-inner .select-go {
+  .shelf-select-actions .select-go {
     width: 36px;
     padding: 0;
     justify-content: center;

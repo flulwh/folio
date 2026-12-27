@@ -27,14 +27,22 @@
 
 /* ------------------------------- 基础排版 -------------------------------- */
 
+html,
+body {
+  /* Windows 下保留 ClearType 亚像素抗锯齿（旧版强制 antialiased 转成灰度，
+     小字号中文容易发虚/锯齿）；透明玻璃层上 Chromium 会自动退回灰度，不会出彩边。 */
+  -webkit-font-smoothing: subpixel-antialiased;
+}
+
 body {
   font-family: var(--font-sans);
   font-size: var(--fs-body);
   line-height: var(--lh-body);
   letter-spacing: -0.003em;
   text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-synthesis: none;
+  font-optical-sizing: auto;
   background: var(--bg);
   color: var(--text);
 }
@@ -423,6 +431,10 @@ html[data-frame='macos'] .settings-page-head {
 }
 
 /* 顶部下移：内容整体落到交通灯下方 */
+html[data-frame='macos'] .folio-rail {
+  padding-top: calc(var(--traffic-inset-y) + var(--traffic-size) + var(--sp-3));
+}
+
 html[data-frame='macos'] .shelf-topbar {
   padding-top: 46px;
 }

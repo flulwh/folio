@@ -126,31 +126,6 @@ export default function SettingsPanel({
               </section>
 
               <section className="settings-group">
-                <h3 className="settings-group-title">阅读环境</h3>
-                <div className="reader-env-grid">
-                  {[
-                    { id: 'white', label: '纯白', sub: 'Pure White' },
-                    { id: 'gray', label: '浅灰', sub: 'Soft Gray' },
-                    { id: 'warm', label: '暖纸', sub: 'Warm Paper' },
-                    { id: 'dark', label: '深墨', sub: 'Deep Dark' },
-                  ].map((env) => (
-                    <button
-                      key={env.id}
-                      type="button"
-                      data-env={env.id}
-                      className={`reader-env-swatch${(settings.readingEnvironment || 'warm') === env.id ? ' active' : ''}`}
-                      onClick={() => onChange({ readingEnvironment: env.id })}
-                      title={env.sub}
-                    >
-                      <span className="reader-env-chip" />
-                      <span className="reader-env-name">{env.label}</span>
-                      <span className="reader-env-sub">{env.sub}</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-
-              <section className="settings-group">
                 <h3 className="settings-group-title">字体</h3>
                 <Segmented
                   ariaLabel="字体族"

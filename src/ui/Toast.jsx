@@ -44,6 +44,7 @@ export function Toaster() {
       visibleToasts={1}
       gap={8}
       closeButton={false}
+      style={{ '--width': 'min(520px, calc(100vw - 48px))' }}
       toastOptions={{ unstyled: true, className: 'toast-host' }}
     />
   );

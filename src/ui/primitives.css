@@ -291,17 +291,30 @@
   font-family: inherit;
 }
 
-/* sonner 只当队列与无障碍容器，外观完全交给现有的 .toast 皮肤。 */
+/* sonner 只当队列与无障碍容器，外观完全交给现有的 .toast 皮肤。
+   短提示按内容收缩并居中（宽度上限在 Toast.jsx 里给 sonner）。 */
 [data-sonner-toast].toast-host {
-  width: auto;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
   padding: 0;
   border: 0;
   background: transparent;
   box-shadow: none;
+  pointer-events: auto;
 }
 
+/* 旧版 .toast 是 position:fixed 的自居中条，sonner 里只留皮肤：
+   清掉 left/bottom/translate/z-index，否则提示条会歪到左边并偏移点击区。 */
 [data-sonner-toast].toast-host .toast {
   position: static;
+  left: auto;
+  bottom: auto;
+  translate: none;
   transform: none;
   margin: 0;
+  z-index: auto;
+  -webkit-app-region: no-drag;
 }

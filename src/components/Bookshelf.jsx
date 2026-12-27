@@ -2,9 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react';
 import { LiquidGlass } from '@vepando/liquid-glass-react';
 import { useMotionKit } from '../design/motion.js';
-import { useAppActions, useBooks, useDevices, useProgress, useSources, dataApi } from '../store/AppStore.jsx';
-import SourcePanel from './SourcePanel.jsx';
-import LogPanel from './LogPanel.jsx';
+import { useAppActions, useBooks, useDevices, useProgress, dataApi } from '../store/AppStore.jsx';
 import Segmented from './Segmented.jsx';
 import { BookCard } from './BookCard.jsx';
 import { SAMPLE_BOOK_CONTENT, SAMPLE_BOOK_NAME } from '../data/sampleBook.js';
@@ -21,28 +19,20 @@ import ReadingInsights from './ReadingInsights.jsx';
 import BookDetail from './BookDetail.jsx';
 import ContinueReading from './ContinueReading.jsx';
 import { useCachedCover, useCoverReadyTick, usePrimeShelfCovers } from '../hooks/useCachedCover.js';
-import { useNotices } from '../hooks/useNotices.js';
 import {
-  IconBell,
   IconBook,
-  IconCloud,
-  IconCommand,
   IconDatabase,
   IconShare,
   IconGrid,
   IconPlus,
   IconSearch,
-  IconSettings,
   IconSparkle,
-  IconTerminal,
   IconTrash,
   IconX,
 } from './Icons.jsx';
 
-export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, onOpenNotices, onOpenCommand }) {
-  /* Folio 2.0: the primary nav is now the spatial shell rail. The old floating
-     dock is an embedded library toolbar here; tool panels stay on the shelf so
-     their state survives view switches. */
+export default function Bookshelf({ onOpenBook, onOpenMarket }) {
+  /* 主导航与工具入口都在左侧空间导航栏；搜索与排序内联在书库工具栏里。 */
   const kit = useMotionKit();
   // 级联节奏：苹果 18ms 紧凑，一列列亮起来刚好能看清
   const containerVariants = useMemo(() => {
@@ -51,12 +41,6 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
   const books = useBooks();
   const devices = useDevices();
   const progress = useProgress();
-  const sources = useSources();
-  const { notices, seen } = useNotices();
-  const hasUnreadNotices = useMemo(
-    () => notices.some((item) => !seen.includes(item.id)),
-    [notices, seen]
-  );
   const {
     addBookFromText,
     addBookFromBinary,
@@ -144,8 +128,6 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
     setCacheBook(book);
   }, []);
   const [dragging, setDragging] = useState(false);
-  const [sourceOpen, setSourceOpen] = useState(false);
-  const [logOpen, setLogOpen] = useState(false);
   const dragDepth = useRef(0);
   const searchRef = useRef(null);
 
@@ -676,6 +658,61 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
               </button>
             ))}
           </div>
+          {selecting ? (
+            <div className="shelf-select-actions">
+              <button
+                type="button"
+                className="select-go"
+                disabled={!selectedCount}
+                onClick={sendSelected}
+                title="把所选的本地书发送到手机"
+              >
+                <IconShare size={16} />
+                <span>发送到手机</span>
+              </button>
+              <button
+                type="button"
+                className="select-go danger"
+                disabled={!selectedCount}
+                onClick={confirmBatchRemove}
+                title="把所选的书移出书架（可撤销）"
+              >
+                <IconTrash size={16} />
+                <span>移出书架</span>
+              </button>
+            </div>
+          ) : (
+            <div className="shelf-inline-tools">
+              <label className="search" title="搜索书名或作者（/）">
+                <IconSearch size={16} />
+                <input
+                  ref={searchRef}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="搜索书名 / 作者"
+                  spellCheck={false}
+                />
+                {query && (
+                  <button className="search-clear" onClick={() => setQuery('')} title="清除">
+                    <IconX size={14} />
+                  </button>
+                )}
+              </label>
+              <Segmented
+                ariaLabel="排序方式"
+                options={[
+                  { value: 'recent', label: '最近阅读' },
+                  { value: 'added', label: '添加时间' },
+                  { value: 'progress', label: '进度' },
+                  { value: 'author', label: '作者' },
+                  { value: 'name', label: '书名' },
+                  { value: 'manual', label: '自定义' },
+                ]}
+                value={sort}
+                onChange={setSort}
+              />
+            </div>
+          )}
           </div>
         )}
 
@@ -784,137 +821,6 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
         )}
       </div>
 
-      <motion.div
-        className="shelf-dock"
-      >
-        <div className="dock-glass">
-          {selecting ? (
-            <div className="dock-inner select-inner">
-              <button
-                type="button"
-                className="select-go"
-                disabled={!selectedCount}
-                onClick={sendSelected}
-                title="把所选的本地书发送到手机"
-              >
-                <IconShare size={16} />
-                <span>发送到手机</span>
-              </button>
-              <span className="dock-sep" aria-hidden="true" />
-              <button
-                type="button"
-                className="select-go danger"
-                disabled={!selectedCount}
-                onClick={confirmBatchRemove}
-                title="把所选的书移出书架（可撤销）"
-              >
-                <IconTrash size={16} />
-                <span>移出书架</span>
-              </button>
-            </div>
-          ) : (
-            <div className="dock-inner">
-            <label className="search" title="搜索书名或作者（/）">
-              <IconSearch size={16} />
-              <input
-                ref={searchRef}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="搜索书名 / 作者"
-                spellCheck={false}
-              />
-              {query && (
-                <button className="search-clear" onClick={() => setQuery('')} title="清除">
-                  <IconX size={14} />
-                </button>
-              )}
-            </label>
-
-            <span className="dock-sep" aria-hidden="true" />
-
-            <Segmented
-              ariaLabel="排序方式"
-              options={[
-                { value: 'recent', label: '最近阅读' },
-                { value: 'added', label: '添加时间' },
-                { value: 'progress', label: '进度' },
-                { value: 'author', label: '作者' },
-                { value: 'name', label: '书名' },
-                { value: 'manual', label: '自定义' },
-              ]}
-              value={sort}
-              onChange={setSort}
-            />
-
-            <span className="dock-sep" aria-hidden="true" />
-
-            <button className="dock-btn" onClick={() => setSourceOpen(true)} title="书源">
-              <IconCloud size={16} />
-              <span>书源</span>
-              {sources.length > 0 && <span className="tool-count">{sources.length}</span>}
-            </button>
-
-            <button
-              className="dock-btn"
-              onClick={() => onOpenMarket?.()}
-              title="打开书籍市场，在所有书源里搜书"
-            >
-              <IconGrid size={16} />
-              <span>书籍市场</span>
-            </button>
-
-            <button
-              className="dock-btn dock-btn-primary"
-              onClick={handleImport}
-              title="导入（拖拽文件到窗口也可以）"
-            >
-              <IconPlus size={16} />
-              <span>导入</span>
-            </button>
-
-            <span className="dock-sep" aria-hidden="true" />
-
-            <button
-              className="dock-icon-btn"
-              onClick={() => setLogOpen(true)}
-              title="运行日志（排错用）"
-              aria-label="运行日志"
-            >
-              <IconTerminal size={16} />
-            </button>
-
-            <button
-              className="dock-icon-btn"
-              onClick={() => onOpenCommand?.()}
-              title="命令面板（Ctrl + K）"
-              aria-label="命令面板"
-            >
-              <IconCommand size={16} />
-            </button>
-
-            <button
-              className="dock-icon-btn dock-icon-bell"
-              onClick={() => onOpenNotices?.()}
-              title={hasUnreadNotices ? '公告（有未读）' : '公告'}
-              aria-label="公告"
-            >
-              <IconBell size={16} />
-              {hasUnreadNotices && <span className="dock-unread-dot" aria-hidden="true" />}
-            </button>
-
-            <button
-              className="dock-icon-btn"
-              onClick={() => onOpenSettings?.()}
-              title="打开设置"
-              aria-label="设置"
-            >
-             <IconSettings size={16} />
-           </button>
-        </div>
-          )}
-        </div>
-      </motion.div>
-
       <AnimatePresence>
         {dragging && (
           <motion.div
@@ -938,10 +844,6 @@ export default function Bookshelf({ onOpenBook, onOpenMarket, onOpenSettings, on
           </motion.div>
         )}
       </AnimatePresence>
-
-      <SourcePanel open={sourceOpen} onClose={() => setSourceOpen(false)} />
-
-      <LogPanel open={logOpen} onClose={() => setLogOpen(false)} />
 
       <BookDetail
         key={detailBook?.id || 'closed'}

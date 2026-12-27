@@ -1,4 +1,3 @@
-@layer base {
 /* ==========================================================================
    Folio — 液态玻璃材质层（Apple Liquid Glass）
    --------------------------------------------------------------------------
@@ -7,6 +6,9 @@
      2. 把"离地"的层（阅读器顶栏、面板、弹窗、提示）换成同一套玻璃材质；
      3. 把抽屉/弹窗的遮罩改成"压暗 + 失焦"，让玻璃边缘的高光读得出来。
    颜色、圆角、阴影全部取 tokens 的 --glass-*，不在这里写死色值。
+
+   保持无分层：旧 index.css / apple.css 也无分层，放进 @layer base 会让
+   玻璃材质和容器查询被旧规则反向覆盖。
    ========================================================================== */
 
 /* ------------------------------ 1. 氛围底 -------------------------------- */
@@ -459,14 +461,6 @@
 .reader-theme-swatch.active { color: var(--text); border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .reader-theme-preview { width: 100%; height: 28px; border-radius: var(--r-sm, 8px); border: 1px solid var(--line); display: block; }
 
-@media (max-width: 520px) {
-  .shelf-dock { bottom: var(--sp-2); padding: 0 var(--sp-2); }
-  .shelf-dock .dock-glass { height: auto; max-width: calc(100vw - var(--sp-4)); }
-  .shelf-dock .dock-glass .lg__content { height: auto; }
-  .shelf-dock .dock-inner { flex-wrap: wrap; justify-content: center; height: auto; padding: var(--sp-2); }
-  .shelf-dock .dock-inner .search { flex: 1 1 100%; width: 100%; }
-  .shelf-dock .dock-inner .segmented { max-width: 100%; overflow-x: auto; }
-}
 
 /* 书架视图切换与封面触感：所有视图共用同一组缓动和光影语言。 */
 .book-grid { animation: shelf-view-in var(--dur-slow) var(--ease-out) both; }
@@ -584,6 +578,9 @@
 @container (max-width: 96px) {
   .cover-generated { padding: 8px 8px 10px; }
   .cover-generated-top, .cover-generated-author, .cover-generated-rule { display: none; }
-  .cover-generated-title { font-size: 9px; }
+  .cover-generated-title { margin-top: auto; font-size: 9px; }
   .cover-generated.is-long .cover-generated-title { font-size: 8px; }
+  /* 46×64 这类缩略封面放不下角标（百分比已在卡片文案里显示），直接隐藏 */
+  .book-cover .cover-cloud,
+  .book-cover .cover-badge { display: none; }
 }

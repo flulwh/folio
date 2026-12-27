@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useMotionKit } from './design/motion.js';
-import { useAppActions, useBooks, useLoaded, useSettings, useThemeState } from './store/AppStore.jsx';
+import { useAppActions, useBooks, useLoaded, useSettings, useSources, useThemeState } from './store/AppStore.jsx';
 import Bookshelf from './components/Bookshelf.jsx';
 import AppShell from './components/AppShell.jsx';
 import HomeView from './components/HomeView.jsx';
@@ -14,6 +14,8 @@ import TrafficLights from './components/TrafficLights.jsx';
 import { ToastBridge, Toaster } from './ui/Toast.jsx';
 import NoticeBanner from './components/NoticeBanner.jsx';
 import { IconBook } from './components/Icons.jsx';
+import SourcePanel from './components/SourcePanel.jsx';
+import LogPanel from './components/LogPanel.jsx';
 import { applyTheme } from './themes.js';
 
 /* ------------------------------------------------------------------ */
@@ -59,6 +61,7 @@ export default function App() {
   // 只订阅 App 自己真正需要的状态。注意这里刻意不订阅 progress：
   // 阅读进度每滚动一次就变一次，App 一旦订阅它，整个组件树都会跟着重渲染。
   const books = useBooks();
+  const sources = useSources();
   const settings = useSettings();
   const { activeTheme } = useThemeState();
   const loaded = useLoaded();
@@ -70,6 +73,8 @@ export default function App() {
   const hasUnreadNotices = useMemo(() => notices.some((item) => !seen.includes(item.id)), [notices, seen]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
   const [texts, setTexts] = useState({});
   const readingIds = useRef(new Set());
 
@@ -321,6 +326,9 @@ export default function App() {
               view={view}
               onNavigate={navigateFromPalette}
               onImport={importFromPalette}
+              onOpenSources={() => setSourceOpen(true)}
+              onOpenLog={() => setLogOpen(true)}
+              sourceCount={sources.length}
               onOpenCommand={() => setCommandOpen(true)}
               onOpenNotices={() => setView('notices')}
               hasUnreadNotices={hasUnreadNotices}
@@ -332,9 +340,6 @@ export default function App() {
                   <Bookshelf
                     onOpenBook={openBook}
                     onOpenMarket={() => setView('market')}
-                    onOpenSettings={() => setView('settings')}
-                    onOpenNotices={() => setView('notices')}
-                    onOpenCommand={() => setCommandOpen(true)}
                   />
                 ) : view === 'collections' ? (
                   <CollectionsView onNavigate={navigateFromPalette} />
@@ -372,6 +377,8 @@ export default function App() {
       {loaded && !bookForReader && <NoticeBanner />}
       <Toaster />
       <ToastBridge />
+      <SourcePanel open={sourceOpen} onClose={() => setSourceOpen(false)} />
+      <LogPanel open={logOpen} onClose={() => setLogOpen(false)} />
       <ShortcutHelp open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <CommandPalette
         open={commandOpen}

@@ -32,6 +32,8 @@ export default function BookCover({ book, coverSrc, percent, finished, selecting
   const displayAuthor = (book.author || (book.kind === 'cloud' ? cleanSourceName(book.sourceName) : book.format || '本地藏书')).trim();
   const edition = book.kind === 'cloud' ? 'CLOUD EDITION' : `FOLIO · ${(book.format || 'LIBRARY').toUpperCase()}`;
   const titleLength = (book.name || '').length;
+  // 角标（书源 / 进度）占据封面顶部两角，此时不再渲染排版版头，避免叠字
+  const hasCornerBadges = book.kind === 'cloud' || (percent || 0) > 0;
   return (
     <button
       className={`book-cover${coverSrc ? ' has-art' : ' has-generated'}`}
@@ -61,10 +63,12 @@ export default function BookCover({ book, coverSrc, percent, finished, selecting
         <span className="cover-title">{book.name}</span>
       ) : (
         <span className={`cover-generated variant-${paletteSeed % 3}${titleLength > 12 ? ' is-long' : ''}`}>
-          <span className="cover-generated-top">
-            <span>{edition}</span>
-            <span className="cover-generated-mark">F</span>
-          </span>
+          {!hasCornerBadges && (
+            <span className="cover-generated-top">
+              <span>{edition}</span>
+              <span className="cover-generated-mark">F</span>
+            </span>
+          )}
           <span className="cover-generated-rule" aria-hidden="true" />
           <span className="cover-generated-title">{book.name}</span>
           <span className="cover-generated-author">{displayAuthor}</span>
