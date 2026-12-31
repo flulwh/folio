@@ -181,7 +181,8 @@ input.switch:checked::after {
   background: transparent;
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: var(--fs-micro);
+  font-size: var(--fs-small);
+  letter-spacing: 0;
 }
 
 .settings-nav-empty {
@@ -621,7 +622,7 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 
 .settings-page-row-text > span {
   font-size: var(--fs-body);
-  letter-spacing: -0.002em;
+  letter-spacing: 0;
   color: var(--text);
 }
 
@@ -687,7 +688,7 @@ html[data-frame='macos'] .notice-page .settings-page-head {
   flex-direction: column;
   gap: 3px;
   font-size: var(--fs-body);
-  letter-spacing: -0.002em;
+  letter-spacing: 0;
   color: var(--text);
 }
 
@@ -1041,18 +1042,18 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 }
 
 .settings-page .book-stats span {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
+  letter-spacing: 0.02em;
+  text-transform: none;
   color: var(--text-faint);
 }
 
 .settings-page .book-stats strong {
   margin-top: var(--sp-1);
   font-size: var(--fs-heading);
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
@@ -1226,11 +1227,11 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 
 .settings-page .shortcut-group h4 {
   margin: 0 0 var(--sp-2);
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
   font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-transform: none;
   color: var(--text-faint);
 }
 
@@ -1312,10 +1313,10 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 .market-eyebrow {
   display: block;
   margin-bottom: var(--sp-2);
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.02em;
   color: var(--text-faint);
 }
 
@@ -1348,9 +1349,9 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 
 .market-stats span {
   gap: 2px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  letter-spacing: 0.1em;
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
+  letter-spacing: 0.02em;
   color: var(--text-faint);
 }
 
@@ -1358,7 +1359,7 @@ html[data-frame='macos'] .notice-page .settings-page-head {
   font-family: var(--font-mono);
   font-size: var(--fs-heading);
   font-weight: 400;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
@@ -1443,7 +1444,7 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 
 .market-search-box input {
   font-size: var(--fs-body-lg);
-  letter-spacing: -0.005em;
+  letter-spacing: 0;
 }
 
 .market-search-clear {
@@ -1469,10 +1470,10 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 
 .market-suggest-label {
   margin-right: var(--sp-1);
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
+  letter-spacing: 0.02em;
+  text-transform: none;
   color: var(--text-faint);
 }
 
@@ -1531,11 +1532,11 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 
 .market-rail-head {
   padding: 0 0 var(--sp-2);
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
   font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-transform: none;
   color: var(--text-faint);
 }
 
@@ -1594,8 +1595,8 @@ html[data-frame='macos'] .notice-page .settings-page-head {
   border-radius: var(--r-xs);
   background: var(--bg-elevated);
   font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.04em;
+  font-size: var(--fs-micro);
+  letter-spacing: 0;
   color: var(--text-faint);
 }
 
@@ -1611,8 +1612,8 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 .market-source-off {
   right: 0;
   font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.04em;
+  font-size: var(--fs-micro);
+  letter-spacing: 0;
   color: var(--text-faint);
 }
 
@@ -1741,9 +1742,9 @@ html[data-frame='macos'] .notice-page .settings-page-head {
   background: color-mix(in srgb, var(--text) 82%, transparent);
   color: var(--bg);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--fs-micro);
   font-weight: 400;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -2007,10 +2008,10 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 }
 
 .source-field > span {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
+  letter-spacing: 0.02em;
+  text-transform: none;
   color: var(--text-faint);
 }
 
@@ -2042,10 +2043,10 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 }
 
 .source-proxy label {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
+  letter-spacing: 0.02em;
+  text-transform: none;
   color: var(--text-faint);
 }
 
@@ -2127,7 +2128,7 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 .source-name {
   font-size: var(--fs-body);
   font-weight: 500;
-  letter-spacing: -0.002em;
+  letter-spacing: 0;
 }
 
 .source-badge {
@@ -2135,9 +2136,9 @@ html[data-frame='macos'] .notice-page .settings-page-head {
   border-radius: var(--r-xs);
   background: var(--bg-sunken);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--fs-micro);
   font-weight: 400;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   color: var(--text-soft);
 }
 
@@ -2162,8 +2163,8 @@ html[data-frame='macos'] .notice-page .settings-page-head {
   border-radius: var(--r-xs);
   background: var(--bg-sunken);
   font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.02em;
+  font-size: var(--fs-micro);
+  letter-spacing: 0;
   color: var(--text-soft);
 }
 
@@ -2611,10 +2612,10 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 
 .log-eyebrow {
   margin: 0 0 var(--sp-2);
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
   font-weight: 500;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.02em;
   color: var(--accent);
 }
 
@@ -2703,8 +2704,8 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 .log-tag {
   min-width: 38px;
   font-size: var(--fs-micro);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--text-faint);
 }
 
@@ -2873,9 +2874,9 @@ html[data-frame='macos'] .notice-page .settings-page-head {
 
 .font-list-title {
   font-family: var(--font-sans);
-  font-size: var(--fs-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: var(--fs-caption);
+  letter-spacing: 0.02em;
+  text-transform: none;
   color: var(--text-faint);
 }
 
@@ -3066,9 +3067,10 @@ html[data-frame='macos'] .notice-page .settings-page-head {
   border: 1px solid var(--line);
   border-radius: var(--r-xs);
   font-family: var(--font-sans);
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   font-style: normal;
   line-height: 1.6;
+  letter-spacing: 0;
   color: var(--text-faint);
   vertical-align: 1px;
 }

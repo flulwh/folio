@@ -26,7 +26,6 @@ import {
   IconGrid,
   IconPlus,
   IconSearch,
-  IconSparkle,
   IconTrash,
   IconX,
 } from './Icons.jsx';
@@ -439,7 +438,7 @@ export default function Bookshelf({ onOpenBook, onOpenMarket }) {
       }
       if (list.length > 1) {
         notify(
-          failed ? `导入完成：成功 ${ok} 本，失败 ${failed} 本` : `已导入 ${ok} 本，开始读吧`,
+          failed ? `导入完成：成功 ${ok} 本，失败 ${failed} 本` : `已导入 ${ok} 本`,
           failed ? 'error' : 'info',
           { duration: 3600 }
         );
@@ -470,7 +469,10 @@ export default function Bookshelf({ onOpenBook, onOpenMarket }) {
         return;
       }
       if (tag === 'input' || tag === 'textarea') {
-        if (e.key === 'Escape') searchRef.current?.blur();
+        if (e.key === 'Escape') {
+          if (query) setQuery('');
+          else searchRef.current?.blur();
+        }
         return;
       }
       // 多选时 Esc 只退出多选，不落到搜索聚焦（同安卓端返回键只退多选）。
@@ -486,7 +488,7 @@ export default function Bookshelf({ onOpenBook, onOpenMarket }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [exitSelection, handleImport, selecting]);
+  }, [exitSelection, handleImport, query, selecting]);
 
   // Drag & drop import
   useEffect(() => {
@@ -562,9 +564,9 @@ export default function Bookshelf({ onOpenBook, onOpenMarket }) {
           </div>
         ) : (
           <div className="shelf-topbar-meta">
-            <span className="topbar-status"><span className="topbar-status-dot" />{readingCount ? `正在读 ${readingCount} 本` : '今日未开卷'}</span>
+            <span className="topbar-status"><span className="topbar-status-dot" />{readingCount ? `正在读 ${readingCount} 本` : '没有在读的书'}</span>
             <span className="dot">·</span>
-            <span>{books.length} 本藏书</span>
+            <span>{books.length} 本</span>
             <span className="dot">·</span>
             <span>平均进度 {formatPercent(averagePercent)}</span>
           </div>
@@ -589,7 +591,7 @@ export default function Bookshelf({ onOpenBook, onOpenMarket }) {
 
         <div className="shelf-section-head">
           <h1 className="shelf-title">
-            我的书架
+            书架
             <span className="shelf-count">{books.length}</span>
           </h1>
           {finishedCount > 0 ? (
@@ -642,10 +644,10 @@ export default function Bookshelf({ onOpenBook, onOpenMarket }) {
           </button>
           <div className="shelf-view-switch" role="group" aria-label="书架视图">
             {[
-              { value: 'editorial', label: '编辑' },
-              { value: 'gallery', label: '画廊' },
+              { value: 'editorial', label: '封面' },
+              { value: 'gallery', label: '大图' },
               { value: 'compact', label: '紧凑' },
-              { value: 'shelf', label: '书架' },
+              { value: 'shelf', label: '列表' },
             ].map((item) => (
               <button
                 key={item.value}
@@ -723,28 +725,19 @@ export default function Bookshelf({ onOpenBook, onOpenMarket }) {
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5, delay: 0.1 }}
           >
-            <div className="empty-illustration">
-              <span className="empty-book b1" />
-              <span className="empty-book b2" />
-              <span className="empty-book b3" />
-              <span className="empty-glow" />
-              <span className="mascot" role="img" aria-label="鲸鱼娘">🐳</span>
-              <span className="mascot-bubble">来读点有趣的东西吧～</span>
-            </div>
-            <h2>书架空着，正好放一本新书</h2>
-            <p>导入 TXT / Markdown / EPUB / PDF，或把文件直接拖进窗口。也可以先读一篇内置的示例，看看沉浸阅读是什么感觉。</p>
+            <h2>还没有书</h2>
+            <p>导入 TXT、Markdown、EPUB 或 PDF，也可以把文件拖进窗口。没有现成文件的话，可以先打开示例《山居手记》。</p>
             <div className="empty-actions">
               <button className="btn primary" onClick={handleImport}>
                 <IconPlus size={17} />
-                导入第一本书
+                导入书籍
               </button>
               <button className="btn ghost" onClick={handleSample}>
-                <IconSparkle size={16} />
-                读示例《山居手记》
+                打开示例《山居手记》
               </button>
               <button className="btn ghost" onClick={() => onOpenMarket?.()}>
                 <IconGrid size={16} />
-                去书籍市场找书
+                去书市找书
               </button>
             </div>
           </motion.div>

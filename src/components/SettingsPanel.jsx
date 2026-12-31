@@ -97,7 +97,7 @@ export default function SettingsPanel({
                   <IconType size={14} /> 阅读设置
                 </span>
                 <h2 className="panel-title">排版与外观</h2>
-                <span className="panel-sub">所有调整即时生效并自动保存</span>
+                <span className="panel-sub">改完即保存</span>
               </div>
               <button className="icon-btn ghost" onClick={onClose} title="关闭设置 (Esc)">
                 <IconX size={18} />
@@ -202,7 +202,7 @@ export default function SettingsPanel({
                   >
                     夜色像一张摊开的纸，风从窗缝里翻页。
                   </p>
-                  <span>排版预览 · 改动即时生效</span>
+                  <span>排版预览</span>
                 </div>
               </section>
 
@@ -221,13 +221,13 @@ export default function SettingsPanel({
                 </label>
                 <label className="switch-row">
                   <span>
-                    沉浸模式自动隐藏工具栏
+                    自动隐藏工具栏
                     <small>鼠标静止 2.5 秒后隐藏</small>
                   </span>
                   <Switch
                     checked={settings.autoHideUI}
                     onCheckedChange={(autoHideUI) => onChange({ autoHideUI })}
-                    ariaLabel="沉浸模式自动隐藏工具栏"
+                    ariaLabel="自动隐藏工具栏"
                   />
                 </label>
                 <label className="switch-row">
@@ -244,7 +244,7 @@ export default function SettingsPanel({
                 <label className="switch-row">
                   <span>
                     减少动效
-                    <small>关闭页间过渡与弹簧动画，更安静</small>
+                    <small>关闭页间过渡和动画</small>
                   </span>
                   <Switch
                     checked={!!settings.reduceMotion}

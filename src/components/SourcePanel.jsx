@@ -639,7 +639,7 @@ export default function SourcePanel({ open, onClose }) {
                     <div className="source-empty">
                       <IconSparkle size={20} />
                       <h3>没有可用书源</h3>
-                      <p>先点右上角「全部试搜」跑一遍，或关掉筛选看看哪些源失败了。</p>
+                      <p>先点「全部试搜」，或关掉筛选查看失败的书源。</p>
                     </div>
                   ) : listedSources.length === 0 ? (
                     <div className="source-empty">

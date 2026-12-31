@@ -38,9 +38,9 @@ body {
   font-family: var(--font-sans);
   font-size: var(--fs-body);
   line-height: var(--lh-body);
-  letter-spacing: -0.003em;
-  text-rendering: optimizeLegibility;
-  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: 0;
+  text-rendering: auto;
+  -moz-osx-font-smoothing: auto;
   font-synthesis: none;
   font-optical-sizing: auto;
   background: var(--bg);
@@ -69,7 +69,7 @@ h4 {
   margin: 0;
   font-weight: 600;
   line-height: var(--lh-tight);
-  letter-spacing: -0.015em;
+  letter-spacing: 0.01em;
 }
 
 p {
@@ -82,11 +82,11 @@ p {
 .panel-eyebrow,
 .settings-group > .label,
 .form-label {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
   font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-transform: none;
   color: var(--text-faint);
 }
 
@@ -146,7 +146,8 @@ p {
   font-family: var(--font-sans);
   font-size: var(--fs-small);
   font-weight: 500;
-  letter-spacing: 0.005em;
+  letter-spacing: 0;
+  line-height: 1.3;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out),
@@ -262,6 +263,9 @@ p {
   color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--fs-small);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.4;
   transition: border-color var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out);
 }
@@ -287,6 +291,7 @@ textarea.text-input {
   resize: vertical;
   font-family: var(--font-mono);
   font-size: var(--fs-caption);
+  letter-spacing: 0;
 }
 
 select.text-input {
@@ -392,7 +397,7 @@ kbd {
 
 /* hover 时浮现符号：× / − / + */
 .traffic-glyph {
-  font-size: 9px;
+  font-size: var(--fs-micro);
   line-height: 1;
   font-weight: 700;
   color: var(--traffic-glyph);

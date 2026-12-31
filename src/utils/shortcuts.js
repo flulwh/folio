@@ -50,7 +50,7 @@ export const SHORTCUT_GROUPS = [
     ],
   },
   {
-    title: '书籍市场',
+    title: '书市',
     items: [
       ['Enter', '搜索'],
       ['/', '聚焦搜索框'],

@@ -183,7 +183,7 @@ export default function LogPanel({ open, onClose }) {
           }}
         >
           {filtered.length === 0 ? (
-            <p className="log-empty">还没有日志。做点操作（导入、搜书、开一章）再回来看看。</p>
+            <p className="log-empty">还没有日志。</p>
           ) : (
             filtered.map((line, index) => {
               const { tag, message } = bodyOf(line);

@@ -5,11 +5,12 @@
    ========================================================================== */
 
 :root {
-  --sf-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter',
-    'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC',
-    'Microsoft YaHei UI', sans-serif;
-  --sf-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter',
-    'Segoe UI Variable Display', 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --sf-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
+    'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --sf-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display',
+    'Segoe UI Variable Display', 'Segoe UI', 'PingFang SC',
+    'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
 
   --ios-blue: #007aff;
   --ios-green: #34c759;
@@ -113,9 +114,9 @@ body {
   font-family: var(--sf-sans);
   background: var(--bg);
   color: var(--text);
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  letter-spacing: -0.006em;
+  -webkit-font-smoothing: subpixel-antialiased;
+  text-rendering: auto;
+  letter-spacing: 0;
 }
 
 ::selection {
@@ -1186,10 +1187,10 @@ kbd {
 /* ------------------------- Apple refinements pass 2 ----------------------- */
 
 :root {
-  --sf-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter',
+  --sf-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
     'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC',
     'Hiragino Sans GB', 'Noto Sans SC', sans-serif;
-  --sf-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter',
+  --sf-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display',
     'Segoe UI Variable Display', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei',
     'PingFang SC', 'Noto Sans SC', sans-serif;
 }

@@ -4,11 +4,10 @@ import { formatReadingDuration } from '../utils/format.js';
 export default function ReadingInsights({ insights }) {
   const max = Math.max(1, ...insights.week.map((item) => item.seconds));
   return (
-    <section className="editorial-insights glass-card" id="reading-insights" aria-label="阅读洞察">
+    <section className="editorial-insights glass-card" id="reading-insights" aria-label="阅读统计">
       <div className="insights-heading">
         <div>
-          <span className="editorial-eyebrow">Reading Insights</span>
-          <h2>阅读洞察</h2>
+          <h2>阅读统计</h2>
         </div>
         <span className="insights-streak">
           <IconBookmark size={14} />
@@ -46,7 +45,7 @@ export default function ReadingInsights({ insights }) {
       </div>
       {insights.recent?.length ? (
         <div className="insights-recent" aria-label="最近阅读活动">
-          <span className="insights-recent-label">最近活动</span>
+          <span className="insights-recent-label">最近阅读</span>
           <div className="insights-recent-list">
             {insights.recent.map((item) => (
               <div className="insights-recent-item" key={item.id}>
@@ -57,7 +56,7 @@ export default function ReadingInsights({ insights }) {
           </div>
         </div>
       ) : null}
-      <p className="insights-note">本周阅读 {formatReadingDuration(insights.weekSeconds)} · 仅在本机统计，不离开你的设备</p>
+      <p className="insights-note">本周阅读 {formatReadingDuration(insights.weekSeconds)}。统计只保存在这台电脑上。</p>
     </section>
   );
 }

@@ -55,9 +55,11 @@
 
 .ui-menu-label {
   padding: 6px 10px 4px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
   color: color-mix(in srgb, var(--text) 45%, transparent);
 }
 
@@ -80,8 +82,9 @@
   border-radius: 7px;
   background: var(--text);
   color: var(--bg);
-  font-size: 11.5px;
-  letter-spacing: 0.02em;
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
+  letter-spacing: 0;
 }
 
 /* ------------------------------ 弹窗层 --------------------------------- */

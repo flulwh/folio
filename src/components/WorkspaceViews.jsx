@@ -34,9 +34,8 @@ export function CollectionsView({ onNavigate }) {
   return (
     <div className="folio-view">
       <div className="folio-view-head">
-        <span className="home-eyebrow">COLLECTIONS</span>
         <h1>合集</h1>
-        <p>按收藏、归档与标签整理你的书架。所有整理只写在本地。</p>
+        <p>收藏、归档和标签会显示在这里。</p>
       </div>
       {buckets.length ? (
         <div className="collection-grid">
@@ -51,7 +50,7 @@ export function CollectionsView({ onNavigate }) {
               <span className="collection-stack">
                 {items.slice(0, 3).map((book) => (
                   <span className="collection-mini-cover" key={book.id}>
-                    <BookCover book={book} percent={percentOf(book)} />
+                    <BookCover book={book} percent={percentOf(book)} interactive={false} />
                   </span>
                 ))}
               </span>
@@ -61,7 +60,7 @@ export function CollectionsView({ onNavigate }) {
           ))}
         </div>
       ) : (
-        <div className="folio-empty">还没有合集。去书库里收藏或给书加标签吧。</div>
+        <div className="folio-empty">还没有合集。在书库里给书加收藏、归档或标签。</div>
       )}
     </div>
   );
@@ -80,18 +79,17 @@ export function ReadingView({ onOpenBook, onNavigate }) {
   return (
     <div className="folio-view">
       <div className="folio-view-head">
-        <span className="home-eyebrow">READING</span>
         <h1>正在读</h1>
-        <p>{active.length ? `有 ${active.length} 本书正在陪你。` : '此刻没有正在读的书。'}</p>
+        <p>{active.length ? `${active.length} 本读到一半。` : '没有读到一半的书。'}</p>
       </div>
       {active.length ? (
         <div className="reading-list">
           {active.map((book) => (
             <button className="reading-row" key={book.id} onClick={() => onOpenBook(book)}>
-              <BookCover book={book} percent={percentOf(book)} />
+              <BookCover book={book} percent={percentOf(book)} interactive={false} />
               <span className="reading-row-info">
                 <strong>{book.name}</strong>
-                <span>{progress[book.id]?.chapterTitle || '继续上次的章节'}</span>
+                <span>{progress[book.id]?.chapterTitle || '未记录章节'}</span>
                 <span className="reading-row-track"><span style={{ width: percentOf(book) + '%' }} /></span>
               </span>
               <span className="reading-row-percent">{formatPercent(percentOf(book))}</span>
@@ -100,7 +98,7 @@ export function ReadingView({ onOpenBook, onNavigate }) {
           ))}
         </div>
       ) : (
-        <button className="folio-empty" onClick={() => onNavigate('library')}>去书库挑一本书 →</button>
+        <button className="folio-empty" onClick={() => onNavigate('library')}>去书库选一本</button>
       )}
     </div>
   );
@@ -117,9 +115,8 @@ export function HighlightsView({ onOpenBook }) {
   return (
     <div className="folio-view">
       <div className="folio-view-head">
-        <span className="home-eyebrow">HIGHLIGHTS</span>
         <h1>标记</h1>
-        <p>书签、划线与笔记都留在这里。</p>
+        <p>书签、划线和笔记。</p>
       </div>
       {entries.length ? (
         <div className="mark-list">
@@ -136,7 +133,7 @@ export function HighlightsView({ onOpenBook }) {
               </span>
               <span className="mark-body">
                 <strong>{mark.bookName}</strong>
-                <span>{mark.chapter || mark.excerpt || '一段标记'}</span>
+                <span>{mark.chapter || mark.excerpt || '无摘录'}</span>
                 {mark.note ? <em>{mark.note}</em> : null}
                 <small>{formatDate(mark.createdAt)}</small>
               </span>
@@ -144,7 +141,7 @@ export function HighlightsView({ onOpenBook }) {
           ))}
         </div>
       ) : (
-        <div className="folio-empty">还没有标记。阅读时选中文字即可划线或写笔记。</div>
+        <div className="folio-empty">还没有标记。打开一本书后，选中文字就能划线或写笔记。</div>
       )}
     </div>
   );
@@ -156,9 +153,8 @@ export function InsightsView() {
   return (
     <div className="folio-view">
       <div className="folio-view-head">
-        <span className="home-eyebrow">INSIGHTS</span>
-        <h1>阅读洞察</h1>
-        <p>累计 {formatReadingDuration(insights.totalSeconds)} · 连续 {insights.streak} 天</p>
+        <h1>阅读统计</h1>
+        <p>累计 {formatReadingDuration(insights.totalSeconds)}，连续 {insights.streak} 天。</p>
       </div>
       <ReadingInsights insights={insights} />
     </div>

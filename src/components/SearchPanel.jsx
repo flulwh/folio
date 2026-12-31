@@ -107,7 +107,7 @@ export default function SearchPanel({
             </header>
 
             <label className="search-find">
-              <span className="search-find-kicker">FIND</span>
+              <span className="search-find-kicker">查找</span>
               <input
                 ref={inputRef}
                 value={query}
@@ -164,8 +164,7 @@ export default function SearchPanel({
             <div className="search-hits" ref={listRef}>
               {!query.trim() ? (
                 <div className="search-empty">
-                  <span>SEARCH</span>
-                  <p>输入关键词，搜当前这本书。</p>
+                  <p>输入关键词，搜索当前这本书。</p>
                   {history.length > 0 && (
                     <div className="search-history">
                       <div className="search-history-head">
@@ -192,12 +191,10 @@ export default function SearchPanel({
                 </div>
               ) : running && !total ? (
                 <div className="search-empty">
-                  <span>FINDING</span>
                   <p>正在搜索…</p>
                 </div>
               ) : !total ? (
                 <div className="search-empty">
-                  <span>NO HITS</span>
                   <p>没有找到「{query.trim()}」。</p>
                 </div>
               ) : (

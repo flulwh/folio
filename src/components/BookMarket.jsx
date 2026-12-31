@@ -11,7 +11,6 @@ import {
   IconChevron,
   IconCloud,
   IconSearch,
-  IconSparkle,
 } from './Icons.jsx';
 
 const SEARCH_LIMIT = 24;
@@ -320,10 +319,9 @@ export default function BookMarket({ onClose, onOpenBook }) {
           </button>
         </Tooltip>
         <div className="market-title">
-          <span className="market-eyebrow">Book Market</span>
-          <h1>书籍市场</h1>
+          <h1>书市</h1>
           <p>
-            在 <b>{activeCount}</b> 个书源里找书，选中即可加入书架并直接阅读。
+            已启用 <b>{activeCount}</b> 个书源。搜到后可加入书架。
           </p>
         </div>
         <div className="market-stats">
@@ -356,10 +354,10 @@ export default function BookMarket({ onClose, onOpenBook }) {
           ))}
           <span className="market-kind-note">
             {kind === 'comic'
-              ? '只搜漫画书源，找到的书用图片阅读器打开'
+              ? '只搜漫画书源'
               : kind === 'novel'
-                ? '只搜小说书源，找到的书按章节文字显示'
-                : '小说和漫画书源一起搜，也可以按类型缩小范围'}
+                ? '只搜小说书源'
+                : '小说和漫画一起搜'}
           </span>
         </TabsList>
       </Tabs>
@@ -559,17 +557,16 @@ export default function BookMarket({ onClose, onOpenBook }) {
                 <div className="market-idle-mark">
                   <IconBook size={26} />
                 </div>
-                <h2>想看什么书？</h2>
+                <h2>搜索书名或作者</h2>
                 <p>
-                  输入书名或作者，一次搜索多个书源。找到后点封面就会加入书架，
-                  正文直接从源站取，不走任何中转服务器。
+                  会同时搜已勾选的书源。点结果即可加入书架。
                 </p>
                 <div className="market-idle-tips">
                   <span>
-                    <IconSparkle size={13} /> 搜不到就换关键词，或减少左侧勾选的书源
+                    搜不到时换个关键词，或少勾几个书源。
                   </span>
                   <span>
-                    <IconCloud size={13} /> 搜索结果里「漫画」标记的书会用图片阅读器打开
+                    <IconCloud size={13} /> 带「漫画」标记的结果会用图片阅读器打开。
                   </span>
                 </div>
               </motion.div>
@@ -604,10 +601,9 @@ export default function BookMarket({ onClose, onOpenBook }) {
                 <div className="market-idle-mark">
                   <IconBook size={24} />
                 </div>
-                <h2>这次只搜到了{kind === 'comic' ? '小说' : '漫画'}</h2>
+                <h2>当前分类下没有结果</h2>
                 <p>
-                  当前范围是「{kind === 'comic' ? '漫画' : '小说'}」，但匹配的结果都在另一边。
-                  切到「全部」就能直接看到这些书。
+                  「{kind === 'comic' ? '漫画' : '小说'}」里没有，但{kind === 'comic' ? '小说' : '漫画'}里有匹配。切到「全部」可以查看。
                 </p>
                 <button className="btn ghost" onClick={() => setKind('all')}>
                   看全部结果
@@ -682,7 +678,7 @@ export default function BookMarket({ onClose, onOpenBook }) {
       </div>
 
       <footer className="market-foot">
-        <span>内容来自你导入的第三方站点，本应用不提供服务器，也不代理任何内容。</span>
+        <span>搜索结果来自你导入的书源，Folio 不托管这些内容。</span>
         <span className="market-foot-keys">
           <kbd>/</kbd> 聚焦搜索 <kbd>Esc</kbd> 返回书架
         </span>

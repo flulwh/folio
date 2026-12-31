@@ -58,7 +58,7 @@ export default function ContinueReading({ book, percent, chapter, coverSrc, upda
             </>
           ) : null}
           {updatedAt ? `上次阅读 ${formatDate(updatedAt)}` : null}
-          <span className="continue-cta">接着读 →</span>
+          <span className="continue-cta">继续阅读</span>
         </span>
       </div>
     </motion.section>

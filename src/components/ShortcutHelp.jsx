@@ -31,8 +31,8 @@ export default function ShortcutHelp({ open, onClose }) {
                 <span className="panel-eyebrow">
                   <IconCommand size={14} /> 快捷键
                 </span>
-                <h3>少点鼠标，多点沉浸</h3>
-                <p>在任意页面按 <kbd>?</kbd> 可以再打开这份说明</p>
+                <h3>快捷键</h3>
+                <p>任意页面按 <kbd>?</kbd> 可再次打开</p>
               </div>
               <button className="icon-btn ghost" onClick={onClose} title="关闭 (Esc)">
                 <IconX size={18} />

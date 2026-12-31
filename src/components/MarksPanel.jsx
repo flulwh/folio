@@ -80,7 +80,7 @@ export default function MarksPanel({
                     {bookName}
                   </h2>
                   <span className="panel-sub">
-                    {sorted.length} 条痕迹
+                    {sorted.length} 条
                     {sorted.length ? ` · 书签 ${bookmarks} / 划线 ${highlights}` : ''}
                   </span>
                 </div>
@@ -141,7 +141,7 @@ export default function MarksPanel({
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="搜索摘录、笔记或章节"
-                    aria-label="搜索阅读痕迹"
+                    aria-label="搜索书签和笔记"
                     spellCheck={false}
                   />
                   {query && (
@@ -155,13 +155,11 @@ export default function MarksPanel({
               <div className="marks-list">
                 {sorted.length === 0 ? (
                   <div className="marks-empty">
-                    <span>NO MARKS</span>
-                    <p>点顶栏书签图标，或在段落上划一行字。</p>
+                    <p>还没有书签或划线。点顶栏书签，或选中一段文字。</p>
                   </div>
                 ) : visible.length === 0 ? (
                   <div className="marks-empty">
-                    <span>NO MATCH</span>
-                    <p>没有符合当前筛选的痕迹。</p>
+                    <p>没有符合当前筛选的记录。</p>
                     <button
                       type="button"
                       className="btn ghost"

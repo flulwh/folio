@@ -16,7 +16,7 @@ export default function BookDetail({ book, percent, meta, totalSeconds, onClose,
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={kit.folio.expand}
       >
-      <div className="detail-kicker">Book Details</div>
+      <div className="detail-kicker">书籍详情</div>
       <h3>{book.name}</h3>
       <p className="detail-meta">{book.author || (book.kind === 'cloud' ? '来自书源' : '本地书籍')} · 添加于 {formatDate(book.addedAt)}</p>
       <div className="detail-progress">

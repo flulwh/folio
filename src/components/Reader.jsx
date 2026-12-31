@@ -772,7 +772,7 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
         style={{ pointerEvents: uiVisible ? 'auto' : 'none' }}
       >
         <div className="reader-head-left">
-          <button className="icon-btn" onClick={handleBack} title="返回书架 (Esc)">
+          <button className="icon-btn" onClick={handleBack} title="返回书架 (Esc)" aria-label="返回书架">
             <IconArrowLeft />
           </button>
           <div className="reader-head-titles">
@@ -798,6 +798,7 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
             className={`icon-btn${autoScroll ? ' active' : ''}`}
             onClick={() => setAutoScroll((v) => !v)}
             title={autoScroll ? '暂停自动滚动 (A)' : '自动滚动 (A)'}
+            aria-label={autoScroll ? '暂停自动滚动' : '自动滚动'}
           >
             {autoScroll ? <IconPause size={17} /> : <IconPlay size={17} />}
           </button>
@@ -805,6 +806,7 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
             className={`icon-btn${searchOpen ? ' active' : ''}`}
             onClick={() => handlersRef.current.toggleSearch()}
             title="全书搜索 (Ctrl/Cmd + F)"
+            aria-label="全书搜索"
           >
             <IconSearch size={17} />
           </button>
@@ -812,10 +814,11 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
             className={`icon-btn${marksOpen ? ' active' : ''}`}
             onClick={() => handlersRef.current.toggleMarks()}
             title="书签与笔记 (M)"
+            aria-label="书签与笔记"
           >
             <IconBookmark size={17} />
           </button>
-          <button className="icon-btn" onClick={() => handlersRef.current.toggleToc()} title="目录 (T)">
+          <button className="icon-btn" onClick={() => handlersRef.current.toggleToc()} title="目录 (T)" aria-label="目录">
             <IconList />
           </button>
           <Popover
@@ -849,17 +852,19 @@ export default function Reader({ book, onClose, cloud = null, resume = true }) {
             className="icon-btn"
             onClick={() => handlersRef.current.toggleSettings()}
             title="阅读设置 (S)"
+            aria-label="阅读设置"
           >
             <IconType />
           </button>
           <button
             className={`icon-btn${settings.autoHideUI ? ' active' : ''}`}
             onClick={() => patchSettings({ autoHideUI: !settings.autoHideUI })}
-            title={settings.autoHideUI ? '关闭沉浸模式' : '开启沉浸模式'}
+            title={settings.autoHideUI ? '关闭自动隐藏工具栏' : '自动隐藏工具栏'}
+            aria-label={settings.autoHideUI ? '关闭自动隐藏工具栏' : '自动隐藏工具栏'}
           >
             {settings.autoHideUI ? <IconEyeOff size={17} /> : <IconEye size={17} />}
           </button>
-          <button className="icon-btn" onClick={toggleFullscreen} title="全屏 (F)">
+          <button className="icon-btn" onClick={toggleFullscreen} title="全屏 (F)" aria-label="全屏">
             <IconMaximize size={17} />
           </button>
         </div>

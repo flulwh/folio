@@ -1,20 +1,17 @@
 import React from 'react';
-import { motion } from 'motion/react';
-import { motionKitFor } from '../design/motion.js';
 import {
-  IconBell, IconBook, IconChevron, IconClock, IconCloud, IconCommand, IconDatabase,
-  IconGrid, IconHighlight, IconPlus, IconSearch, IconSettings, IconSparkle, IconTerminal,
+  IconBell, IconBook, IconBooks, IconChevron, IconClock, IconCloud, IconCommand, IconDatabase,
+  IconGrid, IconHighlight, IconPlus, IconSearch, IconSettings, IconTerminal,
 } from './Icons.jsx';
 
-/* Folio 2.0 — spatial shell. Navigation lives on the left, never in a bottom dock. */
 export const SHELL_NAV = [
-  { id: 'home', label: '主页', en: 'HOME', Icon: IconSparkle },
-  { id: 'library', label: '书库', en: 'LIBRARY', Icon: IconBook },
-  { id: 'collections', label: '合集', en: 'COLLECTIONS', Icon: IconGrid },
-  { id: 'highlights', label: '标记', en: 'HIGHLIGHTS', Icon: IconHighlight },
-  { id: 'insights', label: '洞察', en: 'INSIGHTS', Icon: IconClock },
-  { id: 'market', label: '书市', en: 'MARKET', Icon: IconCloud },
-  { id: 'settings', label: '设置', en: 'SETTINGS', Icon: IconSettings },
+  { id: 'home', label: '主页', Icon: IconBooks },
+  { id: 'library', label: '书库', Icon: IconBook },
+  { id: 'collections', label: '合集', Icon: IconGrid },
+  { id: 'highlights', label: '标记', Icon: IconHighlight },
+  { id: 'insights', label: '统计', Icon: IconClock },
+  { id: 'market', label: '书市', Icon: IconCloud },
+  { id: 'settings', label: '设置', Icon: IconSettings },
 ];
 
 export function shellLabel(id) {
@@ -26,56 +23,36 @@ export default function AppShell({
   onOpenSources, onOpenLog, sourceCount = 0,
   hasUnreadNotices, collapsed, onToggleCollapsed, children,
 }) {
-  const kit = motionKitFor();
   const currentLabel = shellLabel(view);
 
   return (
     <div className={`folio-shell${collapsed ? ' is-collapsed' : ''}`}>
-      <motion.aside
-        className="folio-rail"
-        initial={{ x: -24, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        transition={kit.spring.panel}
-      >
+      <aside className="folio-rail">
         <button className="folio-brand" onClick={() => onNavigate('home')} title="Folio 主页">
           <span className="folio-brand-mark">F</span>
-          <span className="folio-brand-name">folio<span className="folio-brand-dot">.</span></span>
+          <span className="folio-brand-name">Folio</span>
         </button>
 
-        <div className="folio-rail-section-title">工作区</div>
         <nav className="folio-nav" aria-label="主导航">
-          {SHELL_NAV.map(({ id, label, en, Icon }) => {
+          {SHELL_NAV.map(({ id, label, Icon }) => {
             const active = view === id;
             return (
-              <motion.button
+              <button
                 key={id}
                 type="button"
                 className={`folio-nav-item${active ? ' active' : ''}`}
                 onClick={() => onNavigate(id)}
                 aria-current={active ? 'page' : undefined}
                 title={label}
-                whileHover={{ x: 2 }}
-                whileTap={{ scale: 0.97 }}
-                transition={kit.folio.press}
               >
-                {active && (
-                  <motion.span
-                    className="folio-nav-indicator"
-                    layoutId="folio-nav-active"
-                    transition={kit.spring.control}
-                  />
-                )}
                 <Icon size={18} />
-                <span className="folio-nav-label">
-                  <span className="folio-nav-cn">{label}</span>
-                  <span className="folio-nav-en">{en}</span>
-                </span>
-              </motion.button>
+                <span className="folio-nav-label">{label}</span>
+              </button>
             );
           })}
         </nav>
 
-        <div className="folio-rail-section-title folio-tools-title">工具</div>
+        <div className="folio-rail-section-title">工具</div>
         <div className="folio-tools">
           <button className="folio-rail-action" onClick={() => onImport?.()} title="导入书籍">
             <IconPlus size={16} />
@@ -112,36 +89,27 @@ export default function AppShell({
             <IconChevron size={16} />
           </button>
         </div>
-      </motion.aside>
+      </aside>
 
       <div className="folio-workspace">
         <header className="folio-topbar">
-          <div className="folio-breadcrumb">
-            <span>FOLIO</span>
-            <span className="folio-crumb-sep">/</span>
-            <strong>{currentLabel}</strong>
-          </div>
+          <h1 className="folio-page-title">{currentLabel}</h1>
           <div className="folio-topbar-actions">
-            <button className="folio-search-trigger" onClick={() => onOpenCommand?.()}>
+            <button className="folio-search-trigger" onClick={() => onOpenCommand?.()} aria-label="搜索书籍或跳转页面">
               <IconSearch size={15} />
-              <span>搜索书籍、命令…</span>
-              <kbd>K</kbd>
+              <span>搜索</span>
+              <kbd>Ctrl K</kbd>
             </button>
-            <button className="folio-icon-btn" onClick={() => onImport?.()}>
+            <button className="folio-icon-btn" onClick={() => onImport?.()} aria-label="导入书籍">
               <IconPlus size={17} />
               <span>导入</span>
             </button>
           </div>
         </header>
         <main className="folio-content" key={view}>
-          <motion.div
-            className="folio-content-inner"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: kit.dur.base, ease: kit.ease }}
-          >
+          <div className="folio-content-inner">
             {children}
-          </motion.div>
+          </div>
         </main>
       </div>
     </div>

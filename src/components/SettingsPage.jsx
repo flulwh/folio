@@ -400,7 +400,7 @@ export default function SettingsPage({ onClose, onOpenNotices }) {
         </button>
         <div className="settings-page-heading">
           <h1>设置</h1>
-          <span>所有更改即时生效并自动保存</span>
+          <span>改完即保存</span>
         </div>
         <span className="settings-page-version">v{info?.version || __APP_VERSION__}</span>
       </header>
@@ -412,9 +412,9 @@ export default function SettingsPage({ onClose, onOpenNotices }) {
             <input
               value={navQuery}
               onChange={(event) => setNavQuery(event.target.value)}
-              placeholder="查找设置分区"
+              placeholder="搜索设置"
               spellCheck={false}
-              aria-label="查找设置分区"
+              aria-label="搜索设置"
             />
           </label>
           {visibleSections.map(({ key, label, Icon }) => (
@@ -731,9 +731,9 @@ export default function SettingsPage({ onClose, onOpenNotices }) {
                         textIndent: settings.indent ? '2em' : 0,
                       }}
                     >
-                      夜色像一张摊开的纸，风从窗缝里翻页。
+                      这是一段预览文字，用来查看字号、行距和段间距。
                     </p>
-                    <span>排版预览 · 拖动即为最终效果</span>
+                    <span>排版预览</span>
                   </div>
                 </section>
 
@@ -752,13 +752,13 @@ export default function SettingsPage({ onClose, onOpenNotices }) {
                   </label>
                   <label className="switch-row">
                     <span>
-                      沉浸模式自动隐藏工具栏
+                      自动隐藏工具栏
                       <small>鼠标静止 2.5 秒后隐藏</small>
                     </span>
                     <Switch
                       checked={settings.autoHideUI}
                       onCheckedChange={(autoHideUI) => patchSettings({ autoHideUI })}
-                      ariaLabel="沉浸模式自动隐藏工具栏"
+                      ariaLabel="自动隐藏工具栏"
                     />
                   </label>
                   <label className="switch-row">
@@ -775,7 +775,7 @@ export default function SettingsPage({ onClose, onOpenNotices }) {
                   <label className="switch-row">
                     <span>
                       减少动效
-                      <small>关闭页间过渡与弹簧动画</small>
+                      <small>关闭页面切换动画</small>
                     </span>
                     <Switch
                       checked={!!settings.reduceMotion}
@@ -1053,7 +1053,7 @@ export default function SettingsPage({ onClose, onOpenNotices }) {
                     </div>
                   </Row>
                   {lanStatus?.running && lanSettings.token ? (
-                    <Row title="在本机浏览器打开" hint="不想复制地址的话，直接开个窗口看效果">
+                    <Row title="在本机浏览器打开" hint="用浏览器打开局域网面板">
                       <button
                         className="btn ghost small"
                         onClick={() => lanOpen(`http://127.0.0.1:${lanStatus.port}/?t=${lanSettings.token}`)}
@@ -1177,7 +1177,7 @@ export default function SettingsPage({ onClose, onOpenNotices }) {
                   </div>
                   <div className="about-text">
                     <h2>Folio</h2>
-                    <p>沉浸式阅读器 · 本地 TXT 与云端书源，一个安静的地方读完一本书。</p>
+                    <p>本地电子书阅读器，支持 TXT、EPUB、PDF 和书源。</p>
                     <span>
                       v{info?.version || __APP_VERSION__} · {info?.platform || 'win32'}
                     </span>

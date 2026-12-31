@@ -121,7 +121,7 @@ body {
   font-family: var(--font-sans);
   background: var(--bg);
   color: var(--text);
-  -webkit-font-smoothing: antialiased;
+  -webkit-font-smoothing: subpixel-antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow: hidden;
   transition: background-color 0.45s ease, color 0.45s ease;
@@ -1286,8 +1286,8 @@ a {
   hanging-punctuation: allow-end;
   line-break: strict;
   text-wrap: pretty;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
+  text-rendering: auto;
+  -webkit-font-smoothing: subpixel-antialiased;
 }
 
 @supports (text-autospace: normal) {

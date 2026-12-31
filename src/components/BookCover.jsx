@@ -27,22 +27,28 @@ export function coverStyle(book) {
   };
 }
 
-export default function BookCover({ book, coverSrc, percent, finished, selecting, selected, favorite, archived, onOpen }) {
+export default function BookCover({
+  book, coverSrc, percent, finished, selecting, selected, favorite, archived, onOpen,
+  interactive = true,
+}) {
   const paletteSeed = Math.abs(book.hue ?? hashHue(book.name || 'book')) % COVER_PALETTES.length;
-  const displayAuthor = (book.author || (book.kind === 'cloud' ? cleanSourceName(book.sourceName) : book.format || '本地藏书')).trim();
-  const edition = book.kind === 'cloud' ? 'CLOUD EDITION' : `FOLIO · ${(book.format || 'LIBRARY').toUpperCase()}`;
+  const displayAuthor = (book.author || (book.kind === 'cloud' ? cleanSourceName(book.sourceName) : book.format || '本地')).trim();
+  const edition = book.kind === 'cloud' ? '书源' : (book.format ? String(book.format).toUpperCase() : '本地');
   const titleLength = (book.name || '').length;
   // 角标（书源 / 进度）占据封面顶部两角，此时不再渲染排版版头，避免叠字
   const hasCornerBadges = book.kind === 'cloud' || (percent || 0) > 0;
+  const Tag = interactive ? 'button' : 'span';
   return (
-    <button
-      className={`book-cover${coverSrc ? ' has-art' : ' has-generated'}`}
+    <Tag
+      className={`book-cover${coverSrc ? ' has-art' : ' has-generated'}${interactive ? '' : ' is-static'}`}
       style={coverStyle(book)}
-      aria-label={`打开《${book.name}》`}
-      onClick={(e) => {
+      type={interactive ? 'button' : undefined}
+      aria-hidden={interactive ? undefined : true}
+      aria-label={interactive ? `打开《${book.name}》` : undefined}
+      onClick={interactive ? (e) => {
         e.stopPropagation();
-        onOpen(book);
-      }}
+        onOpen?.(book);
+      } : undefined}
     >
       <span className="cover-spine" />
       {coverSrc && (
@@ -93,6 +99,6 @@ export default function BookCover({ book, coverSrc, percent, finished, selecting
       )}
       {favorite && <span className="cover-favorite" title="已收藏"><IconHeart size={12} /></span>}
       {archived && <span className="cover-archived">已归档</span>}
-    </button>
+    </Tag>
   );
 }

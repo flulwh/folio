@@ -77,7 +77,7 @@ export const BookCard = memo(function BookCard({
           selected={selected}
           favorite={favorite}
           archived={archived}
-          onOpen={onOpen}
+          interactive={false}
         />
         <div className="book-meta">
           <div className="book-meta-text">

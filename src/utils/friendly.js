@@ -47,7 +47,7 @@ const RULES = [
 
 export function friendlyError(raw) {
   const message = String(raw ?? '').trim();
-  if (!message) return '出了点小问题，请重试。';
+  if (!message) return '操作失败，请重试。';
   for (const rule of RULES) {
     const match = message.match(rule.test);
     if (!match) continue;

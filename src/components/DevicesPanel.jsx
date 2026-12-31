@@ -760,7 +760,7 @@ export default function DevicesPanel() {
         <h3 className="settings-group-title">动作</h3>
         <div className="settings-page-row">
           <div className="settings-page-row-text">
-            <span>补齐差集</span>
+            <span>发送手机上没有的书</span>
             <small>
               {localOnly.length
                 ? `电脑上有 ${localOnly.length} 本手机还没有，合计 ${formatBytes(
@@ -779,7 +779,7 @@ export default function DevicesPanel() {
                 setBatchOpen((prev) => !prev);
               }}
             >
-              {batchOpen ? '收起' : '补齐差集'}
+              {batchOpen ? '收起' : '发送这些书'}
             </button>
           </div>
         </div>
@@ -873,7 +873,7 @@ export default function DevicesPanel() {
             ))}
             {localOnly.length > 8 ? (
               <p className="settings-hint" style={{ margin: '8px 0 0' }}>
-                还有 {localOnly.length - 8} 本，用上面的「补齐差集」一次发过去。
+                还有 {localOnly.length - 8} 本，用上面的按钮一次发过去。
               </p>
             ) : null}
           </div>

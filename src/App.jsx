@@ -366,7 +366,6 @@ export default function App() {
                     onOpenBook={openBook}
                     onNavigate={navigateFromPalette}
                     onImport={importFromPalette}
-                    onOpenDetail={openBook}
                   />
                 )}
               </Suspense>

@@ -42,7 +42,7 @@ export default function NoteDialog({ open, title = '笔记', excerpt = '', initi
       initialFocusRef={areaRef}
     >
             <header className="note-head">
-              <span className="note-eyebrow">NOTE</span>
+              <span className="note-eyebrow">笔记</span>
               <h3>{title}</h3>
               <button className="icon-btn ghost" onClick={onClose} title="关闭 (Esc)">
                 <IconX size={16} />
@@ -64,7 +64,7 @@ export default function NoteDialog({ open, title = '笔记', excerpt = '', initi
                   onSave(text);
                 }
               }}
-              placeholder="写点什么。留空保存即变回纯书签。"
+              placeholder="写下笔记。留空保存则只保留书签。"
               rows={4}
               spellCheck={false}
             />
