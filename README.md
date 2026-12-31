@@ -41,17 +41,17 @@ Windows 10/11 x64。**便携版双击即用，不用装。**
 
 **桌面端**
 
-| 书架 | 沉浸阅读 | 目录 | 自动滚动 |
+| 首页 | 书库 | 阅读 | 目录 |
 | --- | --- | --- | --- |
-| ![书架](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/bookshelf.png) | ![阅读器](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/reader.png) | ![目录](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/toc.png) | ![自动滚动](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/auto-scroll.png) |
+| ![首页](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/desktop-home.png) | ![书库](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/desktop-library.png) | ![阅读](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/desktop-reader.png) | ![目录](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/desktop-toc.png) |
 
-| 书籍市场 | 云端阅读 | 漫画 | 深色主题 |
+| 自动滚动 | 书市 | 夜间 | 运行日志 |
 | --- | --- | --- | --- |
-| ![书市](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/book-market.png) | ![云端阅读](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/cloud-reader.png) | ![漫画](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/comic.png) | ![深色](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/night.png) |
+| ![自动滚动](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/desktop-auto-scroll.png) | ![书市](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/desktop-market.png) | ![夜间](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/desktop-night.png) | ![运行日志](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/desktop-logs.png) |
 
-| 设置 · 外观 | 设置 · 阅读 | 运行日志 |
-| --- | --- | --- |
-| ![外观](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/themes-appearance.png) | ![阅读](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/settings-page-reading.png) | ![日志](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/logs.png) |
+| 设置 · 外观 | 设置 · 阅读 |
+| --- | --- |
+| ![外观](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/desktop-settings-appearance.png) | ![阅读设置](https://raw.githubusercontent.com/flulwh/folio-assets/main/docs/desktop-settings-reading.png) |
 
 **安卓端**
 

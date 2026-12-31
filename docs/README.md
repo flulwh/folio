@@ -35,7 +35,7 @@ README 保持精简，只放「怎么用起来」的部分；实现细节都在�
 
 ## 截图不在这里
 
-README 用到的截图（21 处引用、14 个 PNG 文件）已迁到独立仓库 **[flulwh/folio-assets](https://github.com/flulwh/folio-assets)**，
+README 用到的截图（13 处引用、13 个 PNG 文件）已迁到独立仓库 **[flulwh/folio-assets](https://github.com/flulwh/folio-assets)**，
 这样 clone 本仓库时不必为十几张图片多拉 22 MB。
 
 新增截图请上传到那个仓库的 `docs/` 目录，再在 Markdown 里用：
