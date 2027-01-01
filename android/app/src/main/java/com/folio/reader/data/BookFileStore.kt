@@ -44,10 +44,18 @@ class BookFileStore(
 
     fun cbzExists(id: String): Boolean = cbzFileFor(id).isFile
 
-    /** 按格式取正式文件：txt / epub / cbz。 */
+    /** PDF 原文件。按原字节保存，阅读器用系统 PdfRenderer 打开。 */
+    fun pdfFileFor(id: String): File = File(root(), safeName(id) + ".pdf")
+
+    fun pdfPartFor(id: String): File = File(root(), safeName(id) + ".pdf.part")
+
+    fun pdfExists(id: String): Boolean = pdfFileFor(id).isFile
+
+    /** 按格式取正式文件：txt / epub / cbz / pdf。 */
     fun fileForBook(id: String, format: String): File = when (format) {
         "epub" -> epubFileFor(id)
         "cbz" -> cbzFileFor(id)
+        "pdf" -> pdfFileFor(id)
         else -> fileFor(id)
     }
 
@@ -55,6 +63,7 @@ class BookFileStore(
     fun partForBook(id: String, format: String): File = when (format) {
         "epub" -> epubPartFor(id)
         "cbz" -> cbzPartFor(id)
+        "pdf" -> pdfPartFor(id)
         else -> partFor(id)
     }
 
@@ -102,6 +111,20 @@ class BookFileStore(
         return try {
             part.writeBytes(bytes)
             val target = epubFileFor(id)
+            if (target.exists()) target.delete()
+            if (part.renameTo(target)) target else null
+        } catch (err: Exception) {
+            runCatching { part.delete() }
+            null
+        }
+    }
+
+    /** 原子写 PDF 原文件（先 `.pdf.part` 再改名）。 */
+    fun writePdf(id: String, bytes: ByteArray): File? {
+        val part = pdfPartFor(id)
+        return try {
+            part.writeBytes(bytes)
+            val target = pdfFileFor(id)
             if (target.exists()) target.delete()
             if (part.renameTo(target)) target else null
         } catch (err: Exception) {
@@ -171,6 +194,8 @@ class BookFileStore(
         runCatching { epubPartFor(id).delete() }
         runCatching { cbzFileFor(id).delete() }
         runCatching { cbzPartFor(id).delete() }
+        runCatching { pdfFileFor(id).delete() }
+        runCatching { pdfPartFor(id).delete() }
     }
 
     /** 这个文件系统的可用字节数（空间预检用）。 */
@@ -180,7 +205,8 @@ class BookFileStore(
     fun count(): Int = runCatching {
         root().listFiles()?.count {
             it.isFile && (
-                it.name.endsWith(".txt") || it.name.endsWith(".epub") || it.name.endsWith(".cbz")
+                it.name.endsWith(".txt") || it.name.endsWith(".epub") ||
+                    it.name.endsWith(".cbz") || it.name.endsWith(".pdf")
                 )
         } ?: 0
     }.getOrDefault(0)

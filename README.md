@@ -2,7 +2,7 @@
 
 一个用 **Electron + React** 打造的极简电子书阅读器。主页就是书架，一切交互都为「读进去」服务：
 克制的排版、干净的界面、随滚动淡出的工具栏、可调的中文排版。
-Android 端是原生 **Kotlin + Compose** 客户端：既可与桌面端走局域网同步进度和阅读痕迹，也可从「书籍下载」浏览奇书网公开 TXT，下载到本机离线阅读。
+Android 端是原生 **Kotlin + Compose** 客户端：本地阅读 TXT / EPUB / PDF / MOBI / 漫画，并与桌面端走局域网同步进度和阅读痕迹。
 
 官网：[flulwh.github.io/folio](https://flulwh.github.io/folio/) · 源码在 `site/`，推送即由 GitHub Pages 发布。
 
@@ -19,7 +19,7 @@ Windows 10/11 x64。**便携版双击即用，不用装。**
 | [`Folio-Setup-2.20.0.exe`](https://github.com/flulwh/folio/releases/tag/v2.20.0) | **推荐**。NSIS 安装包，可选安装目录，创建桌面/开始菜单快捷方式，卸载保留用户数据 |
 | [`Folio-Portable-2.20.0.exe`](https://github.com/flulwh/folio/releases/tag/v2.20.0) | 单文件便携版，双击即用，不写注册表 |
 | [`Folio-2.20.0-win-x64.zip`](https://github.com/flulwh/folio/releases/tag/v2.20.0) | 免安装压缩包，解压后运行 `Folio.exe` |
-| [`Folio-4.11.1-android.apk`](https://github.com/flulwh/folio/releases/download/android-4.11.1/Folio-4.11.1-android.apk) | **Android 8.0+**。原生客户端，澎湃 OS（HyperOS）观感界面：折叠大标题、分组卡片、多选批量管理、下拉同步、主题色与阅读器亮度；离线读本地书，连上桌面端同步进度与阅读痕迹 |
+| [`Folio-5.0.0-android.apk`](https://github.com/flulwh/folio/releases/download/android-5.0.0/Folio-5.0.0-android.apk) | **Android 8.0+**。原生客户端：本地阅读与局域网同步，支持 PDF / MOBI，界面为纸色阅读器风格 |
 
 历史版本见 [Releases](https://github.com/flulwh/folio/releases)。升级不丢数据：`appId` 与包名不变，`books.json` / `progress.json` / `marks.json` / `settings.json` / `sources.json` / `rules.json` 格式保持兼容。
 
@@ -33,7 +33,7 @@ Windows 10/11 x64。**便携版双击即用，不用装。**
 2. 想读自己的书：点书架右上角「**导入**」，选 `.txt` / `.md`；或把文件**直接拖进窗口**
 3. 点书卡进阅读器。滚到底自动续章，`T` 开目录，`A` 开自动滚动，`Esc` 回到书架
 
-想下载小说：点书架主页「**书籍下载**」浏览奇书网分类与排行 → 查看详情 →「下载并阅读」。网站限制访问时会提示失败，不绕过验证。
+手机上点书架右上角「**导入**」，可选 TXT、EPUB、PDF、MOBI、HTML、FB2 或漫画压缩包。
 
 ---
 
@@ -119,7 +119,6 @@ Windows 10/11 x64。**便携版双击即用，不用装。**
 手机： 设置 → 桌面端连接 → 填地址和访问码（或点「搜索桌面端」）
 ```
 
-- **书籍下载**：安卓从奇书网固定目录下载公开 TXT，作为普通本机书保存、阅读与同步；旧 Legado 占位记录保留但不再支持阅读
 - **本地书双端离线**：正文下到手机私有目录，飞机上、地铁里都能读；进度先存本地，连上 Wi-Fi 自动补写
 - **本地漫画同等待遇**：`.cbz` / `.zip` 可在手机直接导入，桌面端导入的漫画整包同步过来后离线按页阅读，进度双向对齐
 - **云端书联网即读**：目录与章节由桌面端现抓，手机上照常翻章、跳章、拖进度条

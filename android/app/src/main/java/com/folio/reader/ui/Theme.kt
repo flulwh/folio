@@ -1,5 +1,8 @@
 package com.folio.reader.ui
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme as materialDark
+import androidx.compose.material3.lightColorScheme as materialLight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -14,39 +17,28 @@ import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 
 /* ==========================================================================
-   Folio · HyperOS 皮肤（Miuix）
+   Folio · 纸色主题
    --------------------------------------------------------------------------
-   组件、动效、圆角、字阶全部交给 Miuix（小米澎湃 OS 同款 Compose 组件库，
-   KSU / KernelSU 管理器用的就是这套），这里只做两件事：
-
-   1. 把「阅读底色预设」翻译成 Miuix 的语义色板
-      background（页面底）/ surface（卡片）/ secondaryContainer（输入框、开关槽）
-      / dividerLine（发丝线）/ primary（强调色）
-   2. 保留阅读器专属的墨色与纸色
-
-   观感是刻意的：
-   - 圆角更「软」：卡片 16dp，胶囊一律取 50%
-   - 强调色是澎湃蓝 #3482FF，可选六款预设或跟随纸色
-   - 层级靠 surface / surfaceContainer 两档灰阶拉开，不靠阴影
-   - 字阶用 HyperOS 的 32 / 24 / 20 / 17 / 16 / 14 / 13 / 11
+   与桌面端 tokens.css 同一套：暖纸、墨色、一个皮革强调色。
+   间距 4dp 基数，字阶 28 / 22 / 17 / 15 / 14 / 13 / 12 / 11，圆角 10dp。
    ========================================================================== */
 
 /* ------------------------------ 基础色板 ------------------------------ */
 
 /** 主墨色：正文与深色底。 */
-val BrandInk = Color(0xFF000000)
+val BrandInk = Color(0xFF2A241C)
 /** 主纸色：浅色底与深色底上的文字。 */
-val BrandPaper = Color(0xFFFFFFFF)
+val BrandPaper = Color(0xFFFAF7F1)
 /** 次级文字灰。 */
-val BrandGray = Color(0xFF8C93B0)
+val BrandGray = Color(0xFF7A7166)
 /** 浅填充底：输入框、未被选中的胶囊。 */
-val BrandFill = Color(0xFFF0F0F0)
-/** 强调色：澎湃蓝（HyperOS primary）。 */
-val BrandAccent = Color(0xFF3482FF)
+val BrandFill = Color(0xFFE7E0D2)
+/** 强调色：皮革棕，与桌面端 paper 主题一致。 */
+val BrandAccent = Color(0xFF8C4A2F)
 /** 夜间底上的强调色要抬亮一档，才够对比。 */
-val BrandAccentDark = Color(0xFF5B9BFF)
+val BrandAccentDark = Color(0xFFC4A48A)
 /** 失败状态：只给「失败 / 内容不一致」这一种语义用。 */
-val BrandNegative = Color(0xFFFF4D4F)
+val BrandNegative = Color(0xFF9B2C2C)
 
 /* --------------------------- 沉浸式阅读遮罩 --------------------------- */
 
@@ -96,11 +88,11 @@ data class ReadingPalette(
      * 否则白底 + 白卡就彻底没层级了。夜间底按石墨 / 纯黑两档给两种深灰。
      */
     val card: Color get() = when {
-        !isDark && id == "paper" -> Color(0xFFF5F6F8)
+        !isDark && id == "paper" -> Color(0xFFF3EFE6)
         !isDark && id == "cream" -> Color(0xFFFFFDF8)
         !isDark -> BrandPaper
-        id == "night" -> Color(0xFF1B1B1B)
-        else -> Color(0xFF262626)
+        id == "night" -> Color(0xFF1B1712)
+        else -> Color(0xFF26211B)
     }
 
     /** 比卡片再高一层：输入框、开关槽、未选中的胶囊。 */
@@ -117,9 +109,9 @@ data class ReadingPalette(
 private val WHITE_PALETTE = ReadingPalette(
     id = "white",
     label = "浅色",
-    bg = Color(0xFFF7F7F7),
+    bg = Color(0xFFF3EFE6),
     ink = BrandInk,
-    soft = Color(0xFF8C8C8C),
+    soft = Color(0xFF7A7166),
     isDark = false,
 )
 
@@ -128,7 +120,7 @@ private val PAPER_PALETTE = ReadingPalette(
     label = "纸白",
     bg = BrandPaper,
     ink = BrandInk,
-    soft = Color(0xFF8C8C8C),
+    soft = Color(0xFF7A7166),
     isDark = false,
 )
 
@@ -208,7 +200,7 @@ data class AccentPreset(
 }
 
 val ACCENT_PRESETS: List<AccentPreset> = listOf(
-    AccentPreset("blue", "澎湃蓝", BrandAccent, BrandAccentDark),
+    AccentPreset("blue", "皮革", BrandAccent, BrandAccentDark),
     AccentPreset("teal", "青碧", Color(0xFF00A9A5), Color(0xFF3FC9C4)),
     AccentPreset("green", "苍绿", Color(0xFF2E9E5B), Color(0xFF54C77F)),
     AccentPreset("purple", "云紫", Color(0xFF7A5AF8), Color(0xFF9B84FF)),
@@ -321,9 +313,30 @@ fun FolioTheme(
     val palette = remember(base, override) { base.copy(accentOverride = override) }
     val colors = remember(palette) { folioColorScheme(palette) }
     val textStyles = remember(palette.isDark) { defaultTextStyles() }
-    MiuixTheme(colors = colors, textStyles = textStyles) {
-        CompositionLocalProvider(LocalReadingPalette provides palette) {
-            content()
+    val material = if (palette.isDark) {
+        materialDark(
+            primary = palette.accent,
+            onPrimary = BrandInk,
+            background = palette.page,
+            surface = palette.card,
+            onBackground = palette.ink,
+            onSurface = palette.ink,
+        )
+    } else {
+        materialLight(
+            primary = palette.accent,
+            onPrimary = BrandPaper,
+            background = palette.page,
+            surface = palette.card,
+            onBackground = palette.ink,
+            onSurface = palette.ink,
+        )
+    }
+    MaterialTheme(colorScheme = material) {
+        MiuixTheme(colors = colors, textStyles = textStyles) {
+            CompositionLocalProvider(LocalReadingPalette provides palette) {
+                content()
+            }
         }
     }
 }

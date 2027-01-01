@@ -22,8 +22,10 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.transitions.SlideTransition
 import com.folio.reader.FolioApp
 import com.folio.reader.ui.book.EpubReaderScreen
+import com.folio.reader.ui.book.PdfReaderScreen
 import com.folio.reader.ui.model.ComicModel
 import com.folio.reader.ui.model.EpubModel
+import com.folio.reader.ui.model.PdfModel
 import com.folio.reader.ui.model.FontsModel
 import com.folio.reader.ui.model.ReaderModel
 import com.folio.reader.ui.model.SettingsModel
@@ -43,12 +45,10 @@ const val ROUTE_SHELF = "shelf"
 const val ROUTE_READER = "reader"
 const val ROUTE_COMIC = "comic"
 const val ROUTE_EPUB = "epub"
+const val ROUTE_PDF = "pdf"
 const val ROUTE_SETTINGS = "settings"
 const val ROUTE_SYNC = "sync"
 const val ROUTE_FONT_STORE = "fonts"
-const val ROUTE_SOURCES = "sources"
-const val ROUTE_MARKET = "market"
-const val ROUTE_NOTICE = "notice"
 
 /**
  * 根容器：HyperOS 实心底部导航（书架 / 同步 / 设置）+ 压栈的阅读页。
@@ -73,11 +73,10 @@ private val Screen.routeName: String
         ReaderRoute -> ROUTE_READER
         ComicRoute -> ROUTE_COMIC
         EpubRoute -> ROUTE_EPUB
+        PdfRoute -> ROUTE_PDF
         SettingsRoute -> ROUTE_SETTINGS
         SyncRoute -> ROUTE_SYNC
         FontStoreRoute -> ROUTE_FONT_STORE
-        DownloadRoute -> "downloads"
-        NoticeRoute -> ROUTE_NOTICE
         else -> ""
     }
 
@@ -130,8 +129,10 @@ private object RootRoute : Screen {
                             navigator.push(EpubRoute)
                         }
 
-                        // PDF 没有安卓阅读器：别落进文本通道把二进制解成乱码
-                        book.isPdf -> session.showMessage("PDF 只能在这台电脑上看")
+                        book.isPdf -> {
+                            session.openPdf(book)
+                            navigator.push(PdfRoute)
+                        }
 
                         else -> {
                             session.openBook(book)
@@ -141,8 +142,6 @@ private object RootRoute : Screen {
                 },
                 onOpenSettings = { tab = 2 },
                 onOpenSyncStatus = { tab = 1 },
-                onOpenSources = { navigator.push(DownloadRoute) },
-                onOpenNotices = { navigator.push(NoticeRoute) },
                 bottomBar = bottomBar,
             )
 
@@ -153,8 +152,6 @@ private object RootRoute : Screen {
                 onBack = null,
                 onOpenSyncStatus = { tab = 1 },
                 onOpenFontStore = { navigator.push(FontStoreRoute) },
-                onOpenSources = { navigator.push(DownloadRoute) },
-                onOpenNotices = { navigator.push(NoticeRoute) },
                 bottomBar = bottomBar,
             )
         }
@@ -260,30 +257,28 @@ private object SettingsRoute : Screen {
             onBack = { navigator.pop() },
             onOpenSyncStatus = { navigator.push(SyncRoute) },
             onOpenFontStore = { navigator.push(FontStoreRoute) },
-            onOpenSources = { navigator.push(DownloadRoute) },
-            onOpenNotices = { navigator.push(NoticeRoute) },
         )
     }
 }
 
-private object DownloadRoute : Screen {
+private object PdfRoute : Screen {
+
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val session = recallSession()
-        DownloadScreen(session, onBack = { session.downloads.cancel(); navigator.pop() }, onOpenBook = {
-            session.openBook(it)
-            navigator.push(ReaderRoute)
-        })
-        BackHandler { session.downloads.cancel(); navigator.pop() }
-    }
-}
-
-private object NoticeRoute : Screen {
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        NoticeScreen(session = recallSession(), onBack = { navigator.pop() })
+        val model = rememberScreenModel { PdfModel(session) }
+        PdfReaderScreen(
+            model = model,
+            onBack = {
+                session.closePdf()
+                navigator.pop()
+            },
+        )
+        BackHandler {
+            session.closePdf()
+            navigator.pop()
+        }
     }
 }
 

@@ -126,18 +126,6 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
    行为与旧版完全一致。
    ========================================================================== */
 
-@Composable
-private fun ShelfDiscover(
-    session: com.folio.reader.ui.session.SessionStore,
-    onManage: () -> Unit,
-    onOpenBook: (Book) -> Unit,
-) {
-    // 网格自带 PageMargin，卡片这里别再叠一层横向内边距。
-    FolioGroupCard(modifier = Modifier) {
-        DownloadCatalog(session, compact = true, onExpand = onManage, onOpenBook = onOpenBook)
-    }
-}
-
 /**
  * 书架。
  */
@@ -148,13 +136,10 @@ fun ShelfScreen(
     onOpenBook: (Book) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSyncStatus: () -> Unit,
-    onOpenSources: () -> Unit,
-    onOpenNotices: () -> Unit,
     bottomBar: @Composable () -> Unit = {},
 ) {
     val vm = model.session
     val state by vm.shelf.collectAsStateWithLifecycle()
-    val notices by vm.noticeState.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
 
     var searchOpen by remember { mutableStateOf(false) }
@@ -196,7 +181,7 @@ fun ShelfScreen(
 
     // 封面墙里翻到新导入的书：先按「头部区 + 分区标题 + 每本一格」换算成网格下标。
     // 大标题交给顶栏（折叠大标题），网格里不再单独占一格，所以头部只剩两块。
-    val headerItems = 2
+    val headerItems = 1
     LaunchedEffect(state.highlightId, sections) {
         val id = state.highlightId ?: return@LaunchedEffect
         var index = headerItems + if (sections.any { it.key == "continue" }) 1 else 0
@@ -285,11 +270,9 @@ fun ShelfScreen(
                         ShelfTopBarActions(
                             state = state,
                             searchOpen = searchOpen,
-                            hasUnreadNotices = notices.unreadCount > 0,
                             onToggleSearch = { searchOpen = !searchOpen },
                             onImport = importAction,
                             onSync = { vm.syncNow() },
-                            onOpenNotices = onOpenNotices,
                         )
                     },
                     scrollBehavior = scrollBehavior,
@@ -372,15 +355,11 @@ fun ShelfScreen(
                                         onOpenSyncStatus = onOpenSyncStatus,
                                         onConnect = onOpenSettings,
                                         onDismissOfflineBanner = vm::dismissBanner,
-                                        notice = notices.bannerNotice,
-                                        onDismissNotice = vm::dismissNotice,
+                                        notice = null,
+                                        onDismissNotice = {},
                                         importing = state.importing,
                                         importLabel = state.importLabel.ifBlank { "正在导入…" },
                                     )
-                                }
-
-                                item(key = "shelf-discover", span = { GridItemSpan(maxLineSpan) }) {
-                                    ShelfDiscover(vm, onOpenSources, onOpenBook)
                                 }
 
                                 if (sections.isEmpty()) {
@@ -426,7 +405,7 @@ fun ShelfScreen(
                                                     title = section.title.substringBefore("（"),
                                                     count = section.books.size,
                                                     action = null,
-                                                    onAction = onOpenSources,
+                                                    onAction = {},
                                                 )
                                             }
                                             itemsIndexed(
@@ -705,18 +684,10 @@ private fun ShelfHeader(
 private fun ShelfTopBarActions(
     state: ShelfUiState,
     searchOpen: Boolean,
-    hasUnreadNotices: Boolean,
     onToggleSearch: () -> Unit,
     onImport: () -> Unit,
     onSync: () -> Unit,
-    onOpenNotices: () -> Unit,
 ) {
-    FolioNavIcon(
-        icon = Icons.Outlined.Notifications,
-        description = if (hasUnreadNotices) "公告（有未读）" else "公告",
-        onClick = onOpenNotices,
-        showDot = hasUnreadNotices,
-    )
     FolioNavIcon(
         icon = MiuixIcons.Useful.Search,
         description = if (searchOpen) "关闭搜索" else "搜索",
@@ -1128,10 +1099,10 @@ private fun EmptyShelf(hasBooks: Boolean, onImport: () -> Unit, onConnect: () ->
             message = if (hasBooks) {
                 "换个筛选条件，或清掉搜索词再看看。"
             } else {
-                "导入 TXT，或点上方的书籍下载下载想读的书。"
+                "导入 TXT、EPUB、PDF、MOBI 或漫画，也可以连上桌面端同步书库。"
             },
             icon = Icons.AutoMirrored.Outlined.MenuBook,
-            actionLabel = if (hasBooks) null else "从文件导入 TXT",
+            actionLabel = if (hasBooks) null else "从文件导入",
             onAction = onImport,
         )
         if (!hasBooks) {
@@ -1805,11 +1776,14 @@ private fun DialogButton(
  */
 private val PULL_REFRESH_TEXTS = listOf("下拉可同步", "松手后同步", "同步中…", "同步完成")
 
-/** SAF 允许的类型：纯文本、EPUB、CBZ/ZIP 漫画，兜底给一个二进制流。 */
+/** SAF 允许的类型：文本、网页、EPUB、PDF、MOBI、漫画，兜底给一个二进制流。 */
 private val IMPORT_MIME_TYPES = arrayOf(
     "text/plain",
     "text/*",
+    "text/html",
     "application/epub+zip",
+    "application/pdf",
+    "application/x-mobipocket-ebook",
     "application/vnd.comicbook+zip",
     "application/x-cbz",
     "application/zip",

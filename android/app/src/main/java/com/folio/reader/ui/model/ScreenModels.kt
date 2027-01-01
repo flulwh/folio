@@ -18,6 +18,8 @@ class ComicModel(val session: SessionStore) : ScreenModel
 
 class EpubModel(val session: SessionStore) : ScreenModel
 
+class PdfModel(val session: SessionStore) : ScreenModel
+
 class SettingsModel(val session: SessionStore) : ScreenModel
 
 class SyncModel(val session: SessionStore) : ScreenModel

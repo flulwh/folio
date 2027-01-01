@@ -41,19 +41,29 @@ class BookImporter(
     fun importBytes(displayName: String, bytes: ByteArray): Outcome {
         if (bytes.isEmpty()) return Outcome.Failed("这本书是空的")
         // EPUB 是 zip 容器，必须按原字节保存（Readium 直接读它），不能走文本解码。
+        if (isPdf(displayName, bytes)) return importPdf(displayName, bytes)
         if (isEpub(displayName, bytes)) return importEpub(displayName, bytes)
         // 漫画同样按容器原字节保存；先判 EPUB，避免 .zip 结尾的 EPUB 被当漫画
         if (isCbz(displayName)) return importCbz(displayName, bytes)
+        if (isMobi(displayName, bytes)) {
+            return try {
+                importExtracted(displayName, MobiText.extract(bytes))
+            } catch (err: MobiText.Unsupported) {
+                Outcome.Failed(err.message ?: "打不开这本 MOBI")
+            }
+        }
         if (TextDecoder.looksBinary(bytes)) {
-            return Outcome.Failed("暂不支持该格式。可以导入 TXT / Markdown / EPUB / CBZ 漫画。")
+            return Outcome.Failed("暂不支持该格式。可以导入 TXT / Markdown / HTML / FB2 / MOBI / EPUB / PDF / CBZ。")
         }
 
         // 1. 解码（顺序与桌面端 decodeText 一致）
         val decoded = TextDecoder.decode(bytes)
         if (decoded.text.isBlank()) return Outcome.Failed("这本书是空的")
+        val plain = normalizeMarkup(displayName, decoded.text)
+        if (plain.isBlank()) return Outcome.Failed("这本书是空的")
 
         // 2. 按 UTF-8 重新编码 —— 这份字节才是 contentHash 的口径
-        val utf8 = decoded.text.toByteArray(Charsets.UTF_8)
+        val utf8 = plain.toByteArray(Charsets.UTF_8)
         val hash = HashUtils.sha1(utf8)
         val id = "sha1-$hash"
 
@@ -98,7 +108,9 @@ class BookImporter(
         input.use { stream ->
             val limit = when {
                 displayName.endsWith(".epub", ignoreCase = true) -> EPUB_INTAKE_LIMIT
+                displayName.endsWith(".pdf", ignoreCase = true) -> PDF_INTAKE_LIMIT
                 isCbz(displayName) -> CBZ_INTAKE_LIMIT
+                isMobiName(displayName) -> MOBI_INTAKE_LIMIT
                 else -> INTAKE_LIMIT
             }
             val buffer = java.io.ByteArrayOutputStream()
@@ -200,12 +212,93 @@ class BookImporter(
         return Outcome.Imported(book)
     }
 
+    private fun normalizeMarkup(displayName: String, text: String): String {
+        val lower = displayName.lowercase()
+        return when {
+            lower.endsWith(".fb2") || MarkupText.looksLikeFb2(text) -> MarkupText.fromFb2(text)
+            lower.endsWith(".html") || lower.endsWith(".htm") || MarkupText.looksLikeHtml(text) ->
+                MarkupText.fromHtml(text)
+            else -> text
+        }
+    }
+
+    private fun importExtracted(displayName: String, text: String): Outcome {
+        if (text.isBlank()) return Outcome.Failed("这本书是空的")
+        val utf8 = text.toByteArray(Charsets.UTF_8)
+        val hash = HashUtils.sha1(utf8)
+        val id = "sha1-$hash"
+        books.findByHash(hash)?.let { existing -> return Outcome.Duplicate(existing.id) }
+        files.writeBytes(id, utf8) ?: return Outcome.Failed("写入正文失败，检查手机存储空间")
+        val book = LocalBook(
+            id = id,
+            title = titleOf(displayName),
+            origin = Origin.LOCAL,
+            contentHash = hash,
+            size = utf8.size.toLong(),
+            encoding = "UTF-8",
+            hasLocalFile = true,
+            addedAt = System.currentTimeMillis(),
+            syncState = if (utf8.size.toLong() <= LocalBook.MAX_SYNC_BYTES) {
+                SyncState.NOT_SYNCED
+            } else {
+                SyncState.EXCLUDED
+            },
+        )
+        books.upsert(book)
+        return Outcome.Imported(book)
+    }
+
+    private fun isPdf(displayName: String, bytes: ByteArray): Boolean {
+        if (displayName.endsWith(".pdf", ignoreCase = true)) return true
+        return bytes.size >= 4 &&
+            bytes[0] == '%'.code.toByte() &&
+            bytes[1] == 'P'.code.toByte() &&
+            bytes[2] == 'D'.code.toByte() &&
+            bytes[3] == 'F'.code.toByte()
+    }
+
+    private fun isMobiName(displayName: String): Boolean {
+        val lower = displayName.lowercase()
+        return lower.endsWith(".mobi") || lower.endsWith(".azw") || lower.endsWith(".azw3")
+    }
+
+    private fun isMobi(displayName: String, bytes: ByteArray): Boolean =
+        isMobiName(displayName) || MobiText.looksLikeMobi(bytes)
+
+    private fun importPdf(displayName: String, bytes: ByteArray): Outcome {
+        val hash = HashUtils.sha1(bytes)
+        val id = "sha1-$hash"
+        books.findByHash(hash)?.let { existing -> return Outcome.Duplicate(existing.id) }
+        files.writePdf(id, bytes) ?: return Outcome.Failed("写入 PDF 失败，检查手机存储空间")
+        val size = bytes.size.toLong()
+        val book = LocalBook(
+            id = id,
+            title = titleOf(displayName),
+            origin = Origin.LOCAL,
+            type = BookType.NOVEL,
+            contentHash = hash,
+            size = size,
+            format = "pdf",
+            hasLocalFile = true,
+            addedAt = System.currentTimeMillis(),
+            syncState = if (size <= LocalBook.MAX_SYNC_BYTES) SyncState.NOT_SYNCED else SyncState.EXCLUDED,
+        )
+        books.upsert(book)
+        return Outcome.Imported(book)
+    }
+
     companion object {
         /** SAF 一次导入的字节上限（30MB，与可同步上限一致）。 */
         const val INTAKE_LIMIT = 30 * 1024 * 1024
 
         /** EPUB 上限：本机专用、不同步，只受内存与磁盘限制。 */
         const val EPUB_INTAKE_LIMIT = 200 * 1024 * 1024
+
+        /** PDF 上限：原文件落盘，30MB 以内可与桌面端同步。 */
+        const val PDF_INTAKE_LIMIT = 200 * 1024 * 1024
+
+        /** MOBI 上限：抽出正文后按文本书保存。 */
+        const val MOBI_INTAKE_LIMIT = 50 * 1024 * 1024
 
         /** 漫画上限：超过 30MB 仍可本机读，只是不参与同步。 */
         const val CBZ_INTAKE_LIMIT = 100 * 1024 * 1024

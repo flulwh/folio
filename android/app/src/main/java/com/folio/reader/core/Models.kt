@@ -83,10 +83,10 @@ data class LocalBook(
     val size: Long = 0L,
     val encoding: String? = null,
     /**
-     * 正文格式：`txt`（纯文本 / Markdown）、`epub` 或 `cbz`。
+     * 正文格式：`txt`（纯文本 / Markdown / HTML / FB2 / MOBI 抽出的正文）、`epub`、`cbz` 或 `pdf`。
      *
      * EPUB 是本机专用格式（原文件落盘、Readium 解析），**不参与同步**；
-     * CBZ 是漫画容器，30MB 以内与桌面端整包同步。缺省 `txt`，老数据不受影响。
+     * PDF / CBZ 原文件落盘，30MB 以内与桌面端整包同步。缺省 `txt`，老数据不受影响。
      */
     val format: String = "txt",
     val hasLocalFile: Boolean = false,
@@ -123,7 +123,6 @@ data class LocalBook(
 
     val isCbz: Boolean get() = format == "cbz"
 
-    /** 桌面端的 PDF：手机没有阅读器，只能提示「在电脑上看」。 */
     val isPdf: Boolean get() = format == "pdf"
 
     /** 冲突判定用的键：书名规整后比较，见 [titleKeyOf]。 */

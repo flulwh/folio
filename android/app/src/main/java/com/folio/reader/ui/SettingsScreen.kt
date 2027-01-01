@@ -84,7 +84,7 @@ private val AutoScrollChoices = listOf("慢", "稳", "快", "疾")
  * 卡片里一行一件事（开关行 / 箭头行 / 下拉行 / 滑杆行），行与行之间一条
  * 从左侧 16dp 起的发丝线，一组最后一行下面不画线。
  *
- * 九组：连接 / 同步 / 排版 / 翻页 / 外观 / 本机 / 书籍下载 / 公告 / 作者。
+ * 分组：连接 / 同步 / 排版 / 翻页 / 外观 / 本机 / 作者。
  * 只有「排版预览」「底色选择」「连接动作」「诊断信息」是自绘内容块。
  */
 @Composable
@@ -93,15 +93,12 @@ fun SettingsScreen(
     onBack: (() -> Unit)?,
     onOpenSyncStatus: () -> Unit,
     onOpenFontStore: () -> Unit,
-    onOpenSources: () -> Unit,
-    onOpenNotices: () -> Unit,
     bottomBar: @Composable () -> Unit = {},
 ) {
     val vm = model.session
     val state by vm.settingsState.collectAsStateWithLifecycle()
     val shelf by vm.shelf.collectAsStateWithLifecycle()
     val update by vm.updateState.collectAsStateWithLifecycle()
-    val notices by vm.noticeState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scheme = MiuixTheme.colorScheme
     var showDiagnostics by remember { mutableStateOf(false) }
@@ -496,53 +493,6 @@ fun SettingsScreen(
                     if (!message.isNullOrBlank()) {
                         Spacer(Modifier.height(LabelGap))
                         FolioNotice(text = message, negative = false)
-                    }
-                }
-            }
-
-            /* ---------------- 书籍下载 ---------------- */
-            item("sources") {
-                Reveal(index = 6) {
-                    FolioSectionHeader(text = "书籍下载")
-                    Spacer(Modifier.height(LabelGap))
-                    FolioGroupCard {
-                        SuperArrow(
-                            title = "书籍下载",
-                            summary = "奇书网公开 TXT，下载到本机离线阅读",
-                            onClick = onOpenSources,
-                        )
-                    }
-                }
-            }
-
-            /* ---------------- 公告 ---------------- */
-            item("notices") {
-                Reveal(index = 7) {
-                    FolioSectionHeader(text = "公告")
-                    Spacer(Modifier.height(LabelGap))
-                    FolioGroupCard {
-                        SuperArrow(
-                            title = "公告中心",
-                            summary = when {
-                                notices.loading -> "正在读取公告…"
-                                notices.error.isNotBlank() -> notices.error
-                                notices.notices.isEmpty() -> "暂时没有公告"
-                                notices.unreadCount > 0 ->
-                                    "${notices.unreadCount} 条未读 · 共 ${notices.notices.size} 条"
-
-                                else -> "全部已读 · 共 ${notices.notices.size} 条"
-                            },
-                            onClick = onOpenNotices,
-                        )
-                        if (notices.unreadCount > 0) {
-                            FolioCardDivider()
-                            SuperArrow(
-                                title = "全部已读",
-                                summary = "把当前公告全部标为已读",
-                                titleColor = BasicComponentDefaults.titleColor(color = scheme.primary),
-                                onClick = { vm.markAllNoticesRead() },
-                            )
-                        }
                     }
                 }
             }

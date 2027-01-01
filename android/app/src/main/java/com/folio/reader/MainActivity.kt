@@ -16,6 +16,7 @@ import androidx.fragment.app.FragmentActivity
 import com.folio.reader.ui.DeviceConfirmDialog
 import com.folio.reader.ui.FolioNav
 import com.folio.reader.ui.FolioTheme
+import com.folio.reader.ui.ROUTE_PDF
 import com.folio.reader.ui.ROUTE_READER
 import com.folio.reader.ui.readingPalette
 import com.folio.reader.ui.session.SessionStore
@@ -68,7 +69,8 @@ class MainActivity : FragmentActivity() {
      * 传 repeatCount：长按音量键时系统会持续发 repeat 事件，交给会话层吞掉。
      */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (session.route.value == ROUTE_READER && session.onVolumeKey(keyCode, event?.repeatCount ?: 0)) return true
+        val route = session.route.value
+        if ((route == ROUTE_READER || route == ROUTE_PDF) && session.onVolumeKey(keyCode, event?.repeatCount ?: 0)) return true
         return super.onKeyDown(keyCode, event)
     }
 

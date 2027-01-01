@@ -4,21 +4,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /* ==========================================================================
-   Folio 布局令牌（HyperOS 尺寸）
+   Folio 布局令牌（4dp 间距基数，与桌面端 tokens.css 对齐）
    --------------------------------------------------------------------------
-   页面、卡片、控件和阅读器只从这里取尺寸，避免同类组件在各页慢慢长成不同形态。
-   圆角按 HyperOS 的尺寸走：卡片 16dp、底部面板 20dp、确认弹窗 28dp。
+   页面、卡片、控件和阅读器只从这里取尺寸。
+   圆角：卡片 10dp、面板 12dp；阴影分封面 / HUD / 面板三档。
    ========================================================================== */
 
 val PageMargin: Dp = 16.dp
-val SectionGap: Dp = 22.dp
-val LabelGap: Dp = 7.dp
+val SectionGap: Dp = 24.dp
+val LabelGap: Dp = 8.dp
 val RowInset: Dp = 16.dp
-val GroupRadius: Dp = 16.dp
+val GroupRadius: Dp = 10.dp
 val SheetPadding: Dp = 16.dp
-val SheetRadius: Dp = 20.dp
+val SheetRadius: Dp = 12.dp
 val SheetDismissDistance: Dp = 96.dp
-val HudRadius: Dp = 16.dp
+val HudRadius: Dp = 10.dp
 
 /** 常规页面在平板 / 横屏上的最大内容宽度。 */
 val PageContentMaxWidth: Dp = 840.dp
@@ -34,8 +34,8 @@ val MinTouchTarget: Dp = 44.dp
 /** 筛选胶囊与紧凑按钮的统一高度。 */
 val ControlHeight: Dp = 40.dp
 
-val CoverElevation: Dp = 3.dp
-val HudElevation: Dp = 6.dp
+val CoverElevation: Dp = 2.dp
+val HudElevation: Dp = 4.dp
 val SheetElevation: Dp = 8.dp
 
 val ReaderColumn: Dp = 680.dp

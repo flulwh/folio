@@ -314,6 +314,15 @@ data class DeleteConfirmState(
  * 只放「打开这本书」需要的几样：书、加载态、失败原因、上次位置；
  * 正文排版与翻页在 `EpubNavigatorFragment` 里，Compose 不碰。
  */
+data class PdfUiState(
+    val book: Book? = null,
+    val loading: Boolean = false,
+    val error: String? = null,
+    val filePath: String? = null,
+    val page: Int = 0,
+    val pageCount: Int = 0,
+)
+
 data class EpubUiState(
     val book: Book? = null,
     val loading: Boolean = false,

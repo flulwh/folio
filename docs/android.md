@@ -4,7 +4,7 @@ Folio 的手机端，原生 Kotlin + Jetpack Compose，不套 WebView。
 
 **3.0 起它是一台独立的阅读器**，不再是桌面端的遥控器：书可以只存在于手机上，
 断网、关掉电脑也能读；桌面端从「必须先开的东西」降级成「可选的搬运工与云端代理」。
-**4.10.0 起改为「书籍下载」**：安卓直接浏览奇书网固定目录、下载公开 TXT 并作为本机书离线阅读，不需要桌面或服务器；不再支持 Legado。
+**5.0.0 起只保留局域网同步和本地阅读**：书架导入 TXT / Markdown / HTML / FB2 / MOBI / EPUB / PDF / 漫画，不再提供站点下载。旧 Legado 占位记录仍不支持阅读。
 
 **3.1 再加一层「被管理」**：桌面端能看见这台手机、把书推过来 / 拉回去。
 手机仍然没有后台任务，只在 App 打开且连上时才执行指令（见「设备管理」）。
@@ -18,7 +18,7 @@ Folio 的手机端，原生 Kotlin + Jetpack Compose，不套 WebView。
 
 | | 本机文件书 | 桌面云端书（`isCloud`） | 历史书源占位（`isSourceBook`） |
 | --- | --- | --- | --- |
-| 正文 | 手机私有目录 `books/<id>.txt`（EPUB 为 `<id>.epub`） | 桌面端书源缓存，按章现取 | 不再执行规则或获取正文 |
+| 正文 | 手机私有目录 `books/<id>.txt`（EPUB / PDF / CBZ 为对应扩展名） | 桌面端书源缓存，按章现取 | 不再执行规则或获取正文 |
 | 断网 | **能读** | 提示「云端书需要连接桌面端才能阅读」 | 书架与进度保留；明确标为已不支持 |
 | 同步 | 整文件双向（手机 ↔ 桌面端） | 不搬正文，只同步清单与进度 | **不参与任何桌面同步** |
 | 缓存 | 文件本身是数据，不叫缓存 | 零磁盘缓存，正文只在内存待 3 章 | 不加载目录或章节 |
@@ -26,30 +26,22 @@ Folio 的手机端，原生 Kotlin + Jetpack Compose，不套 WebView。
 「没连桌面端」不是错误状态，只是少了搬运能力：书架照常打开、本机文件书和书源书照常显示，
 云端书标 `需连接`。书源书从 `sourceId` 识别，桌面云端记录不会携带这个身份。
 
-## 书籍下载（4.10.0）
+## 已下线的书籍下载
 
-固定站点 `https://www.qishuxia.com/`，首页与设置均有「书籍下载」入口。
-分类取首页导航链接，排行保留分类及周 / 月 / 总分组，下一页仅采用网页提供的链接；不推测章节或分页接口。
-详情页公开的 TXT 下载后按详情标题生成安全名称，经 `BookImporter` 规范化 UTF-8、正文哈希去重、原子写入私有文件。
-同名不同正文按哈希分别保存；下载记录没有 `sourceId`，是可离线阅读和同步的普通本机书。
-
-请求仅允许同一 HTTPS 主机（含重定向），最多 5 次请求；连接与读超时各 10 秒，总读取预算 60 秒。
-目录页最大 2MiB、内存最多缓存 8 页，TXT 原始与 UTF-8 转码后均限 30MiB。
-忽略下载响应中不可靠的字符集与文件名，严格 UTF-8 失败回退 GB18030；HTML、空内容和二进制均拒绝导入。
-可取消和重试；取消网络读取最多等待当前读超时。网站可能返回 403 或 HTML 验证页面，此时提示失败，不绕过验证、不复制浏览器 Cookie。
-
-旧 `sourceId` 字段保留用于解码和同步隔离；旧书架、进度及磁盘上的书源 JSON 不删除，但没有任何执行引擎或导入入口。
+5.0.0 去掉站点抓取与「书籍下载」入口。旧 `sourceId` 字段仍用于解码和同步隔离；旧书架、进度及磁盘上的书源 JSON 不删除，但没有任何执行引擎或导入入口。
 
 ## 本机导入
 
-「导入」走系统 `OpenMultipleDocuments`，可一次选多本（`text/plain`、`text/*`、`application/epub+zip`、`application/octet-stream`），
-TXT / Markdown 单本上限 30MB、EPUB 200MB。
+「导入」走系统 `OpenMultipleDocuments`，可一次选多本（文本、HTML、EPUB、PDF、MOBI、漫画压缩包，以及 `application/octet-stream`），
+TXT / Markdown / HTML / FB2 单本上限 30MB、MOBI 50MB、EPUB / PDF 200MB、漫画 100MB。
 
 - 编码识别：UTF-8（含 BOM）→ UTF-16 → GB18030，都不行按 UTF-8 硬解并保留原文
 - 正文落 `books/<id>.txt`，先写 `.part` 再原子改名，中断不留半本书
+- **HTML / FB2 / MOBI**：抽出正文后按 TXT 落盘与哈希；HUFF/CDIC 或加密 MOBI 会提示先转 EPUB
 - **EPUB**：按扩展名或 zip 头 + `application/epub+zip` 识别，原字节落 `books/<id>.epub`，
   `format = "epub"`、`syncState = EXCLUDED`（本机专用，不上传桌面端）；阅读交给 Readium
-- **不重复入架**：`contentHash = sha1(UTF-8 正文)`，撞上已有哈希就提示「《书名》已在书架里」
+- **PDF**：原字节落 `books/<id>.pdf`，系统 `PdfRenderer` 阅读，只缓存当前页和相邻页；30MB 以内可与桌面端同步
+- **不重复入架**：文本类 `contentHash = sha1(UTF-8 正文)`，容器类用原文件字节 sha1；撞上已有哈希就提示「《书名》已在书架里」
   并滚到那一本；书 id 还与桌面端下发的 id 归并，同一本书两台设备各导一次最后只剩一条
 
 ## 本地书同步
@@ -272,11 +264,12 @@ KSU / KernelSU 管理器同款）：折叠大标题、白卡片分组、行内�
 页面各自的 `ScreenModel` 只表示生命周期锚点。
 
 图片统一走 [Coil](https://github.com/coil-kt/coil)：`data/ComicImage.kt` / `data/CoverImage.kt` 注册 Fetcher，
-`FolioApp` 里 `diskCache(null)` + 内存缓存 15%。漫画缩放用 [Telephoto](https://github.com/saket/telephoto)。
+`FolioApp` 里 `diskCache(null)` + 内存缓存 12%。漫画缩放用 [Telephoto](https://github.com/saket/telephoto)。
+启动时不再拉公告。界面走 Material 3 与纸色 token，不再使用 Miuix。
 
 | 文件 | 职责 |
 | --- | --- |
-| `ui/FolioNav.kt` | 导航栈：书架 / 小说 / 漫画 / EPUB / 设置 / 同步 / 字体商店 / 书籍下载 |
+| `ui/FolioNav.kt` | 导航栈：书架 / 小说 / 漫画 / EPUB / PDF / 设置 / 同步 / 字体商店 |
 | `ui/Dimens.kt` | 页面、卡片、面板、触控与阅读器的统一布局令牌 |
 | `ui/UiKit.kt` | 共享页面骨架、顶栏、分组卡片、表单控件与状态组件 |
 | `ui/session/SessionStore.kt` | 应用级状态：书架、阅读、同步、落盘、网络 |
@@ -286,7 +279,7 @@ KSU / KernelSU 管理器同款）：折叠大标题、白卡片分组、行内�
 | `ui/reader/*Sheet.kt` | 目录 / 搜索 / 痕迹 / 排版四套面板 |
 | `ui/book/EpubReaderScreen.kt` | EPUB：Compose 外壳 + Readium Fragment |
 | `ui/ShelfScreen.kt` | 书架：共享顶栏、横滚胶囊筛选、按宽度自适应的封面墙 |
-| `ui/DownloadScreen.kt` | 固定目录、详情、TXT 下载与阅读入口 |
+| `ui/book/PdfReaderScreen.kt` | PDF：系统 PdfRenderer，相邻页缓存 |
 | `ui/NoticeScreen.kt` | 公告中心：加载、空态、错误、已读与刷新 |
 | `ui/SettingsScreen.kt` | 设置：六组分组卡片（连接 / 同步 / 排版 / 翻页 / 外观 / 本机），开关 / 滑杆 / 分段 |
 | `ui/SyncStatusScreen.kt` | 同步报告：状态卡、逐本账本、等宽诊断 |

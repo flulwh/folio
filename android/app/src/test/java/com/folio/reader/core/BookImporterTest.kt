@@ -75,6 +75,26 @@ class BookImporterTest {
     }
 
     @Test
+    fun 导入PDF按原字节落盘() {
+        val bytes = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n".toByteArray(Charsets.US_ASCII)
+        val outcome = importer.importBytes("手册.pdf", bytes)
+        val book = (outcome as BookImporter.Outcome.Imported).book
+        assertEquals("pdf", book.format)
+        assertEquals(HashUtils.sha1(bytes), book.contentHash)
+        assertTrue(files.pdfExists(book.id))
+    }
+
+    @Test
+    fun 导入HTML抽出正文() {
+        val html = "<html><body><p>风从江面上来。</p></body></html>"
+        val outcome = importer.importBytes("随笔.html", html.toByteArray(Charsets.UTF_8))
+        val book = (outcome as BookImporter.Outcome.Imported).book
+        assertEquals("txt", book.format)
+        assertTrue(files.readText(book.id)!!.contains("风从江面上来。"))
+        assertTrue(!files.readText(book.id)!!.contains("<p>"))
+    }
+
+    @Test
     fun 没有图片的压缩包不算漫画() {
         val outcome = importer.importBytes("空.zip", comicZip("readme.txt"))
         assertTrue("应拒绝无图片包：$outcome", outcome is BookImporter.Outcome.Failed)

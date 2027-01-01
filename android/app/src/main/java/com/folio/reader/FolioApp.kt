@@ -124,7 +124,7 @@ class FolioApp : Application() {
                 .diskCache(null)
                 .memoryCache {
                     MemoryCache.Builder()
-                        .maxSizePercent(context, 0.15)
+                        .maxSizePercent(context, 0.12)
                         .build()
                 }
                 .build()

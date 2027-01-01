@@ -34,6 +34,7 @@ import com.folio.reader.ui.ComicUiState
 import com.folio.reader.ui.DeleteConfirmQueue
 import com.folio.reader.ui.DeleteConfirmState
 import com.folio.reader.ui.EpubUiState
+import com.folio.reader.ui.PdfUiState
 import com.folio.reader.ui.FontStoreUiState
 import com.folio.reader.ui.NoticeUiState
 import com.folio.reader.ui.PageTurn
@@ -83,7 +84,6 @@ class SessionStore(private val app: Application) {
     private val syncState = container.syncState
     private val files = container.files
     private val localComics = com.folio.reader.data.LocalComicStore(container.files)
-    val downloads = DownloadSession(scope, container.importer, container.books, ::reloadLocal)
     private val importer = container.importer
     private val cloud = container.cloud
     private val connection = container.connection
@@ -115,6 +115,9 @@ class SessionStore(private val app: Application) {
     /** EPUB 阅读页：本机专用，位置也只落本机。 */
     private val _epub = MutableStateFlow(EpubUiState())
     val epub: StateFlow<EpubUiState> = _epub.asStateFlow()
+
+    private val _pdf = MutableStateFlow(PdfUiState())
+    val pdf: StateFlow<PdfUiState> = _pdf.asStateFlow()
 
     private val _settings = MutableStateFlow(SettingsUiState())
     val settingsState: StateFlow<SettingsUiState> = _settings.asStateFlow()
@@ -200,7 +203,6 @@ class SessionStore(private val app: Application) {
     init {
         reloadLocal()
         loadSettingsState()
-        refreshNotices()
         if (settings.hasServer) {
             scope.launch { bootstrap() }
         }
@@ -526,7 +528,7 @@ class SessionStore(private val app: Application) {
             books.touchRead(book.id)
             if (!isReaderCurrent(book, generation)) return@launch
             when {
-                book.isSourceBook -> _reader.update { it.copy(loading = false, error = "历史书源已不支持，请通过书籍下载导入 TXT") }
+                book.isSourceBook -> _reader.update { it.copy(loading = false, error = "这本旧书源记录已不支持，请重新导入文件") }
                 book.isCloud -> openCloudBook(book, generation)
                 else -> openLocalBook(book, generation)
             }
@@ -872,6 +874,13 @@ class SessionStore(private val app: Application) {
             KeyEvent.KEYCODE_VOLUME_DOWN -> 1
             KeyEvent.KEYCODE_VOLUME_UP -> -1
             else -> return false
+        }
+        val pdfState = _pdf.value
+        if (pdfState.book != null && pdfState.pageCount > 0) {
+            if (repeatCount > 0) return true
+            val next = (pdfState.page + direction).coerceIn(0, pdfState.pageCount - 1)
+            if (next != pdfState.page) savePdfPage(pdfState.book.id, next, pdfState.pageCount)
+            return true
         }
         val state = _reader.value
         // 正文还没排好时不抢音量键，否则用户会以为音量失灵
@@ -1594,6 +1603,67 @@ class SessionStore(private val app: Application) {
         _epub.value.book?.let { container.epubLibrary.close(it.id) }
         _epub.value = EpubUiState()
     }
+
+    fun openPdf(book: Book) {
+        val file = files.fileForBook(book.id, "pdf")
+        if (!file.isFile) {
+            _pdf.value = PdfUiState(book = book, error = "这本书还没下到手机，连接桌面端后可以下载全文")
+            return
+        }
+        _pdf.value = PdfUiState(book = book, loading = true, filePath = file.absolutePath)
+        scope.launch {
+            books.touchRead(book.id)
+            val count = withContext(Dispatchers.IO) { pdfPageCount(file) }
+            if (count <= 0) {
+                _pdf.value = PdfUiState(book = book, error = "打不开这本 PDF")
+                return@launch
+            }
+            val saved = progressMap[book.id]
+            val page = when {
+                saved?.paraIndex != null -> saved.paraIndex.coerceIn(0, count - 1)
+                saved?.percent != null && count > 1 ->
+                    ((saved.safePercent / 100.0) * (count - 1)).toInt().coerceIn(0, count - 1)
+                else -> 0
+            }
+            _pdf.value = PdfUiState(
+                book = book,
+                filePath = file.absolutePath,
+                page = page,
+                pageCount = count,
+            )
+        }
+    }
+
+    fun savePdfPage(bookId: String, page: Int, pageCount: Int) {
+        val book = books.findById(bookId) ?: return
+        val safePage = page.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+        val percent = when {
+            pageCount <= 0 -> 0.0
+            pageCount == 1 -> 100.0
+            else -> (safePage.toDouble() / (pageCount - 1)) * 100.0
+        }
+        _pdf.update { if (it.book?.id == bookId) it.copy(page = safePage, pageCount = pageCount) else it }
+        recordProgress(
+            book,
+            ProgressEntry(
+                id = bookId,
+                paraIndex = safePage,
+                percent = percent,
+                updatedAt = System.currentTimeMillis(),
+            ),
+            includePercent = true,
+        )
+    }
+
+    fun closePdf() {
+        _pdf.value = PdfUiState()
+    }
+
+    private fun pdfPageCount(file: java.io.File): Int = runCatching {
+        android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+            android.graphics.pdf.PdfRenderer(pfd).use { it.pageCount }
+        }
+    }.getOrDefault(0)
 
     /* ---------------- 进度落盘与回写 ---------------- */
 
